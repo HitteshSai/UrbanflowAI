@@ -1,7 +1,6 @@
 /**
  * UrbanFlow AI — Traffic Management Centre (TMC) Console Controller
- * Manages incoming emergency corridor requests, AI justification review,
- * and signal pre-emption authorization.
+ * Driven by FastAPI Backend (http://127.0.0.1:8001)
  */
 
 class TmcController {
@@ -10,11 +9,11 @@ class TmcController {
     this.selectedRequestId = 'TMC-REQ-1042';
   }
 
-  init() {
+  async init() {
     this.queueContainer = document.getElementById('tmc-requests-list');
     this.bindActions();
-    this.renderQueue();
-    this.renderSelectedRequest(this.selectedRequestId);
+    await this.renderQueue();
+    await this.renderSelectedRequest(this.selectedRequestId);
   }
 
   bindActions() {
@@ -23,40 +22,75 @@ class TmcController {
     const btnReject = document.getElementById('btn-tmc-reject');
 
     if (btnApprove) {
-      btnApprove.addEventListener('click', () => {
-        window.UrbanFlowStore.approveTmcRequest(this.selectedRequestId);
-        if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
-        this.renderQueue();
-        this.renderSelectedRequest(this.selectedRequestId);
+      btnApprove.addEventListener('click', async () => {
+        try {
+          await window.UrbanFlowStore.approveTmcRequest(this.selectedRequestId);
+          if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
+          await this.renderQueue();
+          await this.renderSelectedRequest(this.selectedRequestId);
 
-        // Also update EMS view if open
-        if (window.EmergencyServicesWorkflow) {
-          window.EmergencyServicesWorkflow.renderCurrentState();
+          // Update EMS view if open
+          if (window.EmergencyServicesWorkflow) {
+            window.EmergencyServicesWorkflow.renderCurrentState();
+          }
+        } catch (err) {
+          console.error('Error approving TMC request:', err);
         }
       });
     }
 
     if (btnModify) {
-      btnModify.addEventListener('click', () => {
-        alert(`TMC Operator: Opening intersection timing modifier for ${this.selectedRequestId}...`);
+      btnModify.addEventListener('click', async () => {
+        try {
+          await window.UrbanFlowStore.modifyTmcRequest(
+            this.selectedRequestId,
+            'Corridor timing modified by TMC operator for traffic balance.'
+          );
+          if (window.AudioEngine) window.AudioEngine.playBlip();
+          await this.renderQueue();
+          await this.renderSelectedRequest(this.selectedRequestId);
+        } catch (err) {
+          console.error('Error modifying TMC request:', err);
+        }
       });
     }
 
     if (btnReject) {
-      btnReject.addEventListener('click', () => {
-        const req = window.UrbanFlowStore.getTmcRequestById(this.selectedRequestId);
-        if (req) req.status = 'REJECTED';
-        this.renderQueue();
-        this.renderSelectedRequest(this.selectedRequestId);
+      btnReject.addEventListener('click', async () => {
+        try {
+          await window.UrbanFlowStore.rejectTmcRequest(
+            this.selectedRequestId,
+            'Heavy arterial cross-traffic. Emergency vehicle rerouted to secondary link.'
+          );
+          if (window.AudioEngine) window.AudioEngine.playBlip();
+          await this.renderQueue();
+          await this.renderSelectedRequest(this.selectedRequestId);
+
+          if (window.EmergencyServicesWorkflow) {
+            window.EmergencyServicesWorkflow.renderCurrentState();
+          }
+        } catch (err) {
+          console.error('Error rejecting TMC request:', err);
+        }
       });
     }
   }
 
-  renderQueue() {
+  async renderQueue() {
     if (!this.queueContainer) this.queueContainer = document.getElementById('tmc-requests-list');
     if (!this.queueContainer) return;
 
+    await window.UrbanFlowStore.refreshTmcQueue();
     const queue = window.UrbanFlowStore.tmcIncomingQueue;
+
+    if (!queue || queue.length === 0) {
+      this.queueContainer.innerHTML = `
+        <div style="padding: 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); text-align: center;">
+          No incoming emergency corridor requests.
+        </div>
+      `;
+      return;
+    }
 
     this.queueContainer.innerHTML = queue.map(req => {
       const isSelected = req.id === this.selectedRequestId;
@@ -79,7 +113,7 @@ class TmcController {
 
           <div style="display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 9.5px; padding-top: 3px; border-top: 1px solid rgba(255,255,255,0.04);">
             <span style="color: var(--cyan-primary);">${req.signalsCount} Intersections</span>
-            <span class="badge ${req.status === 'APPROVED' ? 'badge-success' : (req.status === 'PENDING' ? 'badge-cyan' : 'badge-dim')}">
+            <span class="badge ${req.status === 'APPROVED' ? 'badge-success' : (req.status === 'PENDING' ? 'badge-cyan' : (req.status === 'REJECTED' ? 'badge-critical' : 'badge-dim'))}">
               ${req.status}
             </span>
           </div>
@@ -98,9 +132,9 @@ class TmcController {
     });
   }
 
-  renderSelectedRequest(requestId) {
+  async renderSelectedRequest(requestId) {
     this.selectedRequestId = requestId;
-    const req = window.UrbanFlowStore.getTmcRequestById(requestId);
+    const req = await window.UrbanFlowStore.getTmcRequestById(requestId);
     if (!req) return;
 
     // Header values
@@ -151,6 +185,23 @@ class TmcController {
           </div>
         `;
         if (btnApprove) btnApprove.style.display = 'none';
+      } else if (req.status === 'REJECTED') {
+        statusBanner.innerHTML = `
+          <div style="padding: 6px 10px; background: rgba(239,68,68,0.15); border: 1px solid var(--red-glow); border-radius: 4px; color: var(--red-glow); font-family: var(--font-mono); font-size: 10px; font-weight: 800; text-align: center;">
+            ✕ REQUEST REJECTED (${req.id}) — ${req.decisionReason || 'Corridor Overridden'}
+          </div>
+        `;
+        if (btnApprove) btnApprove.style.display = 'none';
+      } else if (req.status === 'MODIFIED') {
+        statusBanner.innerHTML = `
+          <div style="padding: 6px 10px; background: rgba(245,158,11,0.15); border: 1px solid var(--amber-glow); border-radius: 4px; color: var(--amber-glow); font-family: var(--font-mono); font-size: 10px; font-weight: 800; text-align: center;">
+            ⚠️ MODIFIED PLAN ACTIVE (${req.id}) — ${req.decisionReason || 'Timing Adjusted'}
+          </div>
+        `;
+        if (btnApprove) {
+          btnApprove.style.display = 'inline-flex';
+          btnApprove.innerText = `✓ APPROVE MODIFIED PLAN (${req.id})`;
+        }
       } else {
         statusBanner.innerHTML = '';
         if (btnApprove) {

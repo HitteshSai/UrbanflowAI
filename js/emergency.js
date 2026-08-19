@@ -1,12 +1,15 @@
 /**
  * UrbanFlow AI — Emergency Services State Machine & Workflow Controller
- * Manages: IDLE -> ANALYZING (7-Agent Sequential Pipeline) -> RESULTS -> TMC DISPATCH -> RESET
+ * Driven by FastAPI Backend (http://127.0.0.1:8001)
+ * Features live polling for TMC Corridor Authorization decisions.
  */
 
 class EmergencyServicesWorkflow {
   constructor() {
     this.isAnalyzing = false;
     this.currentState = 'IDLE'; // 'IDLE', 'ANALYZING', 'COMPLETED'
+    this.tmcPollingTimer = null;
+    this.activeTmcRequestId = null;
   }
 
   init() {
@@ -74,8 +77,10 @@ class EmergencyServicesWorkflow {
   }
 
   setIdleState() {
+    this.stopTmcPolling();
     this.currentState = 'IDLE';
     this.isAnalyzing = false;
+    this.activeTmcRequestId = null;
 
     // Reset All 7 Agent Nodes to WAITING
     const nodes = document.querySelectorAll('.pipeline-step-node');
@@ -117,20 +122,24 @@ class EmergencyServicesWorkflow {
     const planStrip = document.getElementById('ems-plan-strip');
     const btnSend = document.getElementById('btn-send-signal-tmc');
     const statusPill = document.getElementById('ems-tmc-status-pill');
+    const decisionInfo = document.getElementById('ems-tmc-decision-info');
     const btnReset = document.getElementById('btn-new-emergency');
 
     if (planStrip) planStrip.style.opacity = '0.4';
     if (btnSend) btnSend.style.display = 'none';
     if (btnReset) btnReset.style.display = 'none';
+    if (decisionInfo) {
+      decisionInfo.style.display = 'none';
+      decisionInfo.innerHTML = '';
+    }
     if (statusPill) {
       statusPill.className = 'badge badge-dim';
       statusPill.innerText = 'AWAITING AI ANALYSIS';
     }
 
-    // Reset Placeholders in Plan
     this.updatePlanMetricsPlaceholder();
 
-    // Map: Load Idle State (Pickup location marker only, no route)
+    // Map: Load Idle State
     if (window.TacticalMapManager) {
       window.TacticalMapManager.loadIdleState([13.1488, 80.2306]);
     }
@@ -155,6 +164,7 @@ class EmergencyServicesWorkflow {
   async handleAnalyzeSubmit(e) {
     e.preventDefault();
     if (this.isAnalyzing) return;
+    this.stopTmcPolling();
     this.isAnalyzing = true;
     this.currentState = 'ANALYZING';
 
@@ -172,79 +182,44 @@ class EmergencyServicesWorkflow {
       selectedHospitalKey: manualSelect ? manualSelect.value : 'cgh'
     };
 
-    const currentReq = window.UrbanFlowStore.updateEmsRequest(formData);
-
     // Disable button & update label
     const btnAnalyze = document.getElementById('btn-analyze-emergency');
     if (btnAnalyze) {
       btnAnalyze.disabled = true;
-      btnAnalyze.innerHTML = `⟳ ANALYZING EMERGENCY WITH 7 AGENTS...`;
+      btnAnalyze.innerHTML = `⟳ CALLING FASTAPI 7-AGENT ORCHESTRATOR...`;
     }
 
-    // Run sequential 7-Agent pipeline
-    await this.runSevenAgentPipeline(currentReq);
+    try {
+      // 1. Call Backend API
+      const response = await window.UrbanFlowStore.runEmergencyAnalysis(formData);
+      this.activeTmcRequestId = response.requestId;
+
+      // 2. Animate real backend agent steps sequentially
+      await this.animateBackendAgentPipeline(response);
+    } catch (err) {
+      console.error('Analysis error:', err);
+      const reasoningBox = document.getElementById('ai-reasoning-output');
+      if (reasoningBox) {
+        reasoningBox.innerHTML = `<span style="color:var(--red-glow);">⚠️ Backend Connection Error: ${err.message}. Check that FastAPI server is running on port 8001.</span><span class="status-dot active-red"></span>`;
+      }
+      if (btnAnalyze) {
+        btnAnalyze.disabled = false;
+        btnAnalyze.innerHTML = `⚡ RETRY ANALYSIS WITH 7 AI AGENTS`;
+      }
+      this.isAnalyzing = false;
+      this.currentState = 'IDLE';
+    }
   }
 
-  async runSevenAgentPipeline(req) {
-    const hosp = req.destinationHospital || window.UrbanFlowStore.getHospitalData('cgh');
+  async animateBackendAgentPipeline(response) {
+    const hosp = response.destinationHospital;
     const reasoningBox = document.getElementById('ai-reasoning-output');
     const progressText = document.getElementById('orchestrator-progress-text');
     const progressBar = document.getElementById('orchestrator-progress-bar');
+    const steps = response.agentSteps;
 
-    const agentSteps = [
-      {
-        id: 'node-severity',
-        name: 'Severity Agent',
-        statusText: '✓ COMPLETE',
-        resultText: `${req.severityScore}/100 • ${req.priorityCode} ${req.priorityClass}`,
-        log: `🧠 Severity Agent: Assessed vital risk (${req.vitalRisk}). Score: ${req.severityScore}/100 • Priority: ${req.priorityCode} ${req.priorityClass}.`
-      },
-      {
-        id: 'node-traffic',
-        name: 'Traffic Agent',
-        statusText: '✓ COMPLETE',
-        resultText: 'Perambur: Heavy (18 km/h)',
-        log: '🚦 Traffic Agent: Live corridor congestion assessed. Perambur corridor average speed 18 km/h.'
-      },
-      {
-        id: 'node-prediction',
-        name: 'Prediction Agent',
-        statusText: '✓ COMPLETE',
-        resultText: 'Forecast: +14% buildup',
-        log: '📈 Prediction Agent: 10-min forecast indicates growing bottleneck along arterial spine.'
-      },
-      {
-        id: 'node-hospital',
-        name: 'Hospital Agent',
-        statusText: '✓ COMPLETE',
-        resultText: `${hosp.shortName} (${req.hospitalMode === 'AUTO' ? 'AI Match' : 'Manual'})`,
-        log: `🏥 Hospital Agent: Locked ${hosp.name} (${req.hospitalMode === 'AUTO' ? 'Facility match: Trauma + ICU' : 'Operator Selected'}).`
-      },
-      {
-        id: 'node-route',
-        name: 'Route Agent',
-        statusText: '✓ COMPLETE',
-        resultText: `${hosp.routeName.split('—')[0]} (${hosp.eta})`,
-        log: `🧭 Route Agent: Computed fastest feasible route — ${hosp.routeName} (${hosp.distance}, ${hosp.eta}).`
-      },
-      {
-        id: 'node-safety',
-        name: 'Safety Agent',
-        statusText: '✓ COMPLETE',
-        resultText: 'Validated (0 Hazards)',
-        log: '🛡️ Safety Agent: Validated turn geometries, road width, and active construction clearance.'
-      },
-      {
-        id: 'node-signal',
-        name: 'Signal Agent',
-        statusText: '✓ COMPLETE',
-        resultText: `${hosp.signalsCount} Priority Junctions`,
-        log: `⚡ Signal Agent: Identified ${hosp.signalsCount} synchronized intersections for Green Wave pre-emption.`
-      }
-    ];
-
-    for (let i = 0; i < agentSteps.length; i++) {
-      const step = agentSteps[i];
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
       const nodeEl = document.getElementById(step.id);
 
       if (nodeEl) {
@@ -281,13 +256,13 @@ class EmergencyServicesWorkflow {
         }
       }
 
-      // Step-specific visual updates
-      if (step.id === 'node-route' && window.TacticalMapManager) {
-        window.TacticalMapManager.loadActiveRoute(hosp, req.vehicleId);
+      // Live step-specific map rendering
+      if (step.agent === 'route' && window.TacticalMapManager) {
+        window.TacticalMapManager.loadActiveRoute(hosp, response.vehicleId);
       }
     }
 
-    // Finalize Pipeline
+    // Finalize
     this.currentState = 'COMPLETED';
     this.isAnalyzing = false;
 
@@ -295,7 +270,7 @@ class EmergencyServicesWorkflow {
     if (progressBar) progressBar.style.width = '100%';
 
     if (reasoningBox) {
-      reasoningBox.innerHTML = `<span>✓ Multi-agent plan complete: Route ${hosp.routeName.split('—')[0]} to ${hosp.name} (${hosp.eta}, ${hosp.signalsCount} signals). Ready for TMC dispatch.</span><span class="status-dot active-green"></span>`;
+      reasoningBox.innerHTML = `<span>✓ Backend 7-Agent response finalized: ${hosp.shortName} via ${response.optimizedRoute.name} (${response.optEta}, ${response.signalsCount} signals). Ready for TMC dispatch.</span><span class="status-dot active-green"></span>`;
     }
 
     const btnAnalyze = document.getElementById('btn-analyze-emergency');
@@ -310,10 +285,14 @@ class EmergencyServicesWorkflow {
 
     if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
 
-    this.renderCompletedPlan(req, hosp);
+    this.renderCompletedPlan(response);
   }
 
-  renderCompletedPlan(req, hosp) {
+  renderCompletedPlan(response) {
+    const req = window.UrbanFlowStore.currentEmsRequest;
+    const hosp = response.destinationHospital || req.destinationHospital;
+    if (!hosp) return;
+
     const planStrip = document.getElementById('ems-plan-strip');
     if (planStrip) planStrip.style.opacity = '1';
 
@@ -331,34 +310,76 @@ class EmergencyServicesWorkflow {
 
     if (metricVeh) metricVeh.innerText = req.vehicleId;
     if (metricPri) metricPri.innerText = `${req.priorityCode} — ${req.priorityClass}`;
-    if (metricEta) metricEta.innerText = hosp.eta;
-    if (metricSaved) metricSaved.innerText = `-${hosp.timeSaved}`;
-    if (metricHosp) metricHosp.innerHTML = `${hosp.shortName} <span class="badge ${req.hospitalMode === 'AUTO' ? 'badge-success' : 'badge-purple'}" style="font-size:7.5px;">${req.hospitalMode === 'AUTO' ? 'AI MATCH' : 'MANUAL'}</span>`;
-    if (metricRoute) metricRoute.innerText = `${hosp.routeName.split('—')[0]} (${hosp.signalsCount} Jcts)`;
+    if (metricEta) metricEta.innerText = req.optEta || hosp.eta;
+    if (metricSaved) metricSaved.innerText = `-${req.timeSaved || hosp.timeSaved}`;
+    if (metricHosp) {
+      const modeLabel = req.hospitalMode === 'AUTO' ? 'AI MATCH' : 'MANUAL';
+      const badgeClass = req.hospitalMode === 'AUTO' ? 'badge-success' : 'badge-purple';
+      metricHosp.innerHTML = `${hosp.shortName} <span class="badge ${badgeClass}" style="font-size:7.5px;">${modeLabel}</span>`;
+    }
+    if (metricRoute) metricRoute.innerText = `${hosp.routeName.split('—')[0]} (${req.signalsCount || hosp.signalsCount} Jcts)`;
 
     const btnSend = document.getElementById('btn-send-signal-tmc');
     const statusPill = document.getElementById('ems-tmc-status-pill');
+    const decisionInfo = document.getElementById('ems-tmc-decision-info');
 
     if (req.tmcStatus === 'NOT_SENT') {
       if (btnSend) {
         btnSend.style.display = 'inline-flex';
         btnSend.innerText = 'SEND SIGNAL PRIORITY REQUEST TO TMC ➔';
       }
+      if (decisionInfo) decisionInfo.style.display = 'none';
       if (statusPill) {
         statusPill.className = 'badge badge-warning';
         statusPill.innerText = 'SIGNAL REQUEST READY FOR TMC';
       }
-    } else if (req.tmcStatus === 'PENDING_APPROVAL') {
+    } else if (req.tmcStatus === 'PENDING_APPROVAL' || req.tmcStatus === 'PENDING' || req.tmcStatus === 'UNDER_REVIEW') {
       if (btnSend) btnSend.style.display = 'none';
+      if (decisionInfo) decisionInfo.style.display = 'none';
       if (statusPill) {
         statusPill.className = 'badge badge-cyan';
-        statusPill.innerText = `✓ SENT TO TMC (${req.id}) • PENDING DECISION`;
+        statusPill.innerText = `✓ SENT TO TMC • ${req.id} • PENDING DECISION`;
       }
     } else if (req.tmcStatus === 'APPROVED') {
       if (btnSend) btnSend.style.display = 'none';
       if (statusPill) {
         statusPill.className = 'badge badge-success';
-        statusPill.innerText = `🟢 TMC APPROVED (${req.id}) • GREEN WAVE ONLINE`;
+        statusPill.innerText = `✓ TMC APPROVED • ${req.id} • EMERGENCY CORRIDOR AUTHORIZED`;
+      }
+      if (decisionInfo) {
+        decisionInfo.style.display = 'block';
+        decisionInfo.innerHTML = `
+          <div style="color: var(--green-glow); font-weight: 700;">Reason: ${req.decisionReason || 'Corridor authorized by TMC operator with green-wave signal priority.'}</div>
+          <div style="color: var(--text-dim); margin-top: 1px;">
+            ${req.decisionTimestamp ? `Decided: ${new Date(req.decisionTimestamp).toLocaleTimeString()} • ` : ''}
+            <span style="color: var(--cyan-primary);">${req.signalsCount || 4} Intersections Synchronized</span>
+          </div>
+        `;
+      }
+    } else if (req.tmcStatus === 'MODIFIED') {
+      if (btnSend) btnSend.style.display = 'none';
+      if (statusPill) {
+        statusPill.className = 'badge badge-warning';
+        statusPill.innerText = `⚠ TMC REQUEST MODIFIED • ${req.id}`;
+      }
+      if (decisionInfo) {
+        decisionInfo.style.display = 'block';
+        decisionInfo.innerHTML = `
+          <div style="color: var(--amber-glow); font-weight: 700;">Reason: ${req.decisionReason || 'Signal pre-emption timings adjusted for peak traffic balance.'}</div>
+          <div style="color: var(--cyan-primary); margin-top: 1px;">${req.signalsCount || 4} Intersections Adjusted</div>
+        `;
+      }
+    } else if (req.tmcStatus === 'REJECTED') {
+      if (btnSend) btnSend.style.display = 'none';
+      if (statusPill) {
+        statusPill.className = 'badge badge-critical';
+        statusPill.innerText = `✕ TMC REQUEST REJECTED • ${req.id}`;
+      }
+      if (decisionInfo) {
+        decisionInfo.style.display = 'block';
+        decisionInfo.innerHTML = `
+          <div style="color: var(--red-glow); font-weight: 700;">Reason: ${req.decisionReason || 'Corridor request denied by TMC operator.'}</div>
+        `;
       }
     }
 
@@ -367,50 +388,147 @@ class EmergencyServicesWorkflow {
     }
   }
 
-  handleHospitalChange(mode, hospitalKey = 'cgh') {
-    const req = window.UrbanFlowStore.currentEmsRequest;
-    req.hospitalMode = mode;
-    req.selectedHospitalKey = mode === 'MANUAL' ? hospitalKey : window.UrbanFlowStore.computeAutoHospital(req);
-    const hosp = window.UrbanFlowStore.getHospitalData(req.selectedHospitalKey);
-    req.destinationHospital = hosp;
+  startTmcPolling(requestId) {
+    this.stopTmcPolling();
+    this.activeTmcRequestId = requestId;
 
-    // Update Hospital Node in Pipeline
-    const hospNode = document.getElementById('node-hospital');
-    if (hospNode) {
-      const rt = hospNode.querySelector('.pipeline-node-result');
-      if (rt) rt.innerText = `${hosp.shortName} (${mode === 'AUTO' ? 'AI Match' : 'Manual'})`;
-    }
+    console.log(`[TMC Poller] Starting live polling for ${requestId}...`);
 
-    // Update Route Node in Pipeline
-    const routeNode = document.getElementById('node-route');
-    if (routeNode) {
-      const rt = routeNode.querySelector('.pipeline-node-result');
-      if (rt) rt.innerText = `${hosp.routeName.split('—')[0]} (${hosp.eta})`;
-    }
+    const poll = async () => {
+      if (!this.activeTmcRequestId) return;
 
-    // Update Signal Node in Pipeline
-    const sigNode = document.getElementById('node-signal');
-    if (sigNode) {
-      const rt = sigNode.querySelector('.pipeline-node-result');
-      if (rt) rt.innerText = `${hosp.signalsCount} Priority Junctions`;
-    }
+      try {
+        const backendReq = await window.UrbanFlowAPI.getTmcRequest(this.activeTmcRequestId);
+        if (!backendReq) return;
 
-    // Re-render plan & map
-    this.renderCompletedPlan(req, hosp);
+        console.log(`[TMC Poller] Polling ${this.activeTmcRequestId} -> Status: ${backendReq.status}`);
+        const status = backendReq.status;
+
+        if (status === 'APPROVED') {
+          this.stopTmcPolling();
+          window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'APPROVED';
+          window.UrbanFlowStore.currentEmsRequest.decisionReason = backendReq.decisionReason || 'Corridor authorized by TMC operator with green-wave signal priority.';
+          window.UrbanFlowStore.currentEmsRequest.decisionTimestamp = backendReq.decisionTimestamp;
+          if (backendReq.signalsCount) {
+            window.UrbanFlowStore.currentEmsRequest.signalsCount = backendReq.signalsCount;
+          }
+          if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
+          this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+        } else if (status === 'MODIFIED') {
+          this.stopTmcPolling();
+          window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'MODIFIED';
+          window.UrbanFlowStore.currentEmsRequest.decisionReason = backendReq.decisionReason || 'Signal pre-emption timings adjusted for peak traffic balance.';
+          window.UrbanFlowStore.currentEmsRequest.decisionTimestamp = backendReq.decisionTimestamp;
+          if (backendReq.signalsCount) {
+            window.UrbanFlowStore.currentEmsRequest.signalsCount = backendReq.signalsCount;
+          }
+          if (window.AudioEngine) window.AudioEngine.playBlip();
+          this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+        } else if (status === 'REJECTED') {
+          this.stopTmcPolling();
+          window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'REJECTED';
+          window.UrbanFlowStore.currentEmsRequest.decisionReason = backendReq.decisionReason || 'Corridor request denied by TMC operator.';
+          window.UrbanFlowStore.currentEmsRequest.decisionTimestamp = backendReq.decisionTimestamp;
+          if (window.AudioEngine) window.AudioEngine.playBlip();
+          this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+        } else {
+          // Still PENDING or UNDER_REVIEW
+          window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'PENDING_APPROVAL';
+          this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+        }
+      } catch (err) {
+        console.warn(`[TMC Poller] Polling error for ${this.activeTmcRequestId}:`, err);
+      }
+    };
+
+    // Run interval every 2.5 seconds
+    this.tmcPollingTimer = setInterval(poll, 2500);
   }
 
-  handleSendSignalToTmc() {
-    const req = window.UrbanFlowStore.sendSignalRequestToTmc();
-    const hosp = req.destinationHospital || window.UrbanFlowStore.getHospitalData('cgh');
-    if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
-    this.renderCompletedPlan(req, hosp);
+  stopTmcPolling() {
+    if (this.tmcPollingTimer) {
+      clearInterval(this.tmcPollingTimer);
+      this.tmcPollingTimer = null;
+      console.log(`[TMC Poller] Stopped live polling.`);
+    }
+  }
 
-    if (window.TmcController) {
-      window.TmcController.renderQueue();
+  async handleHospitalChange(mode, hospitalKey = 'cgh') {
+    this.stopTmcPolling();
+
+    const radioManual = document.getElementById('hosp-mode-manual');
+    const manualSelect = document.getElementById('ems-manual-hospital-select');
+
+    const formData = {
+      emergencyType: document.getElementById('ems-type').value,
+      vehicleType: document.getElementById('ems-vehicle-type').value,
+      vehicleId: document.getElementById('ems-vehicle-id').value,
+      origin: document.getElementById('ems-origin').value,
+      patientCondition: document.getElementById('ems-condition').value,
+      patientCount: parseInt(document.getElementById('ems-patients-count').value || 1),
+      hospitalMode: mode,
+      selectedHospitalKey: mode === 'MANUAL' ? (manualSelect ? manualSelect.value : hospitalKey) : 'cgh'
+    };
+
+    try {
+      const response = await window.UrbanFlowStore.runEmergencyAnalysis(formData);
+      this.activeTmcRequestId = response.requestId;
+      const hosp = response.destinationHospital;
+
+      // Update Node labels
+      const hospNode = document.getElementById('node-hospital');
+      if (hospNode) {
+        const rt = hospNode.querySelector('.pipeline-node-result');
+        if (rt) rt.innerText = `${hosp.shortName} (${mode === 'AUTO' ? 'AI Match' : 'Manual'})`;
+      }
+
+      const routeNode = document.getElementById('node-route');
+      if (routeNode) {
+        const rt = routeNode.querySelector('.pipeline-node-result');
+        if (rt) rt.innerText = `${hosp.routeName.split('—')[0]} (${hosp.eta})`;
+      }
+
+      const sigNode = document.getElementById('node-signal');
+      if (sigNode) {
+        const rt = sigNode.querySelector('.pipeline-node-result');
+        if (rt) rt.innerText = `${hosp.signalsCount} Priority Junctions`;
+      }
+
+      this.renderCompletedPlan(response);
+    } catch (err) {
+      console.error('Error updating hospital selection on backend:', err);
+    }
+  }
+
+  async handleSendSignalToTmc() {
+    try {
+      const created = await window.UrbanFlowStore.sendSignalRequestToTmc();
+      if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
+      
+      const req = window.UrbanFlowStore.currentEmsRequest;
+      this.renderCompletedPlan(req);
+
+      // Start live polling for TMC decision on this specific request ID
+      const reqId = created.id || req.id;
+      this.startTmcPolling(reqId);
+
+      if (window.TmcController) {
+        await window.TmcController.renderQueue();
+      }
+    } catch (err) {
+      console.error('Error sending signal request to TMC:', err);
+    }
+  }
+
+  renderCurrentState() {
+    if (this.currentState === 'COMPLETED') {
+      const req = window.UrbanFlowStore.currentEmsRequest;
+      this.renderCompletedPlan(req);
     }
   }
 
   resetToNewEmergency() {
+    this.stopTmcPolling();
     this.setIdleState();
   }
 }
