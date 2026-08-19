@@ -1,10 +1,10 @@
 """
 UrbanFlow AI — Traffic Management Centre (TMC) Priority Router
-Handles incoming signal priority corridor requests, reviews, and operator decisions (approve/modify/reject).
+Handles incoming signal priority corridor requests, reviews, operator decisions, and route update synchronization.
 """
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException
-from ..models import TmcRequest, TmcRequestCreate, TmcDecisionPayload
+from ..models import TmcRequest, TmcRequestCreate, TmcDecisionPayload, TmcRouteUpdateRequest
 from ..database import tmc_store
 
 
@@ -58,6 +58,15 @@ def reject_request(request_id: str, decision: Optional[TmcDecisionPayload] = Non
     """TMC operator rejects corridor request with operational justification."""
     reason = decision.reason if decision else "Manual override / heavy conflicting arterial load."
     req = tmc_store.reject(request_id, reason)
+    if not req:
+        raise HTTPException(status_code=404, detail=f"Request '{request_id}' not found.")
+    return req
+
+
+@router.post("/requests/{request_id}/update-route", response_model=TmcRequest)
+def update_corridor_route(request_id: str, update: TmcRouteUpdateRequest):
+    """Updates TMC request when emergency corridor is rerouted due to an active incident."""
+    req = tmc_store.update_route(request_id, update)
     if not req:
         raise HTTPException(status_code=404, detail=f"Request '{request_id}' not found.")
     return req

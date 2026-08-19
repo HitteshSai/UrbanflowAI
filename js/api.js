@@ -1,6 +1,7 @@
 /**
  * UrbanFlow AI — Centralized API Layer & State Store
  * Connects frontend to the FastAPI backend (http://127.0.0.1:8001)
+ * Includes real-time Incident Detection & Automatic Rerouting Engine
  */
 
 const API_BASE_URL = 'http://127.0.0.1:8001';
@@ -85,6 +86,38 @@ class UrbanFlowAPI {
       body: JSON.stringify({ reason })
     });
   }
+
+  static async updateTmcRoute(requestId, payload) {
+    return this.request(`/api/tmc/requests/${requestId}/update-route`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  // Incidents API
+  static async getIncidents() {
+    return this.request('/api/incidents');
+  }
+
+  static async createIncident(payload) {
+    return this.request('/api/incidents', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  static async resolveIncident(incidentId) {
+    return this.request(`/api/incidents/${incidentId}/resolve`, {
+      method: 'POST'
+    });
+  }
+
+  static async evaluateIncident(payload) {
+    return this.request('/api/incidents/evaluate', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
 }
 
 class UrbanFlowStore {
@@ -108,10 +141,13 @@ class UrbanFlowStore {
       state: 'IDLE',
       tmcStatus: 'NOT_SENT',
       destinationHospital: null,
-      agentSteps: []
+      agentSteps: [],
+      currentRoute: 'Route B',
+      currentRouteId: 'road_B',
+      activeIncident: null
     };
 
-    // TMC Incoming Queue (Synchronized from backend)
+    // TMC Incoming Queue
     this.tmcIncomingQueue = [];
     this.selectedTmcRequestId = 'TMC-REQ-1042';
     this.isBackendOnline = false;
@@ -155,12 +191,57 @@ class UrbanFlowStore {
         intersections: response.intersections,
         signalsCount: response.signalsCount,
         timeSaved: response.timeSaved,
-        optEta: response.optEta
+        optEta: response.optEta,
+        currentRoute: response.optimizedRoute.name,
+        currentRouteId: 'road_B',
+        activeIncident: null
       };
 
       return response;
     } catch (err) {
       console.error('Failed to run emergency analysis on backend:', err);
+      throw err;
+    }
+  }
+
+  async triggerIncident(incidentPayload) {
+    const evalPayload = {
+      incident: incidentPayload,
+      current_request_id: this.currentEmsRequest.id,
+      current_route_id: this.currentEmsRequest.currentRouteId || 'road_B',
+      destination_hospital_id: this.currentEmsRequest.selectedHospitalKey || 'cgh',
+      vehicle_id: this.currentEmsRequest.vehicleId || 'AMB-042'
+    };
+
+    try {
+      const response = await UrbanFlowAPI.evaluateIncident(evalPayload);
+      if (response.affects_active_route && response.rerouted) {
+        this.currentEmsRequest.activeIncident = response.incident;
+        this.currentEmsRequest.currentRoute = response.new_route_name;
+        this.currentEmsRequest.currentRouteId = response.new_route;
+        this.currentEmsRequest.optEta = response.new_eta;
+        this.currentEmsRequest.timeSaved = response.time_saved;
+        this.currentEmsRequest.signalsCount = response.new_intersections.length;
+        this.currentEmsRequest.intersections = response.new_intersections;
+        this.currentEmsRequest.tmcStatus = 'ROUTE_CHANGED';
+        await this.refreshTmcQueue();
+      }
+      return response;
+    } catch (err) {
+      console.error('Failed to evaluate incident on backend:', err);
+      throw err;
+    }
+  }
+
+  async resolveActiveIncident() {
+    if (!this.currentEmsRequest.activeIncident) return null;
+    const incId = this.currentEmsRequest.activeIncident.incident_id;
+    try {
+      const resolved = await UrbanFlowAPI.resolveIncident(incId);
+      this.currentEmsRequest.activeIncident = null;
+      return resolved;
+    } catch (err) {
+      console.error('Failed to resolve incident on backend:', err);
       throw err;
     }
   }
@@ -178,16 +259,16 @@ class UrbanFlowStore {
       destination: hosp.name,
       priorityCode: this.currentEmsRequest.priorityCode,
       priorityClass: this.currentEmsRequest.priorityClass,
-      signalsCount: hosp.signalsCount,
+      signalsCount: this.currentEmsRequest.signalsCount || hosp.signalsCount,
       timeAgo: 'Just now',
-      optEta: hosp.eta,
-      timeSaved: hosp.timeSaved,
+      optEta: this.currentEmsRequest.optEta || hosp.eta,
+      timeSaved: this.currentEmsRequest.timeSaved || hosp.timeSaved,
       distance: hosp.distance,
-      route: hosp.routeName.split('—')[0].trim(),
+      route: this.currentEmsRequest.currentRoute || hosp.routeName.split('—')[0].trim(),
       severityJustification: `Vital risk ${this.currentEmsRequest.vitalRisk}. Assessed score ${this.currentEmsRequest.severityScore}/100.`,
       safetyProof: 'Corridor validated with zero road closures.',
       hospitalMatch: `${hosp.name} (${this.currentEmsRequest.hospitalMode === 'AUTO' ? 'AI Recommended' : 'Operator Selected'}).`,
-      intersections: hosp.intersections.map(i => i.name),
+      intersections: (this.currentEmsRequest.intersections || hosp.intersections).map(i => i.name || i),
       coordinates: hosp
     };
 

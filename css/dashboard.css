@@ -1,5 +1,6 @@
 /* ==========================================================================
    UrbanFlow AI — Specialized Views: Emergency Services & TMC Console
+   Supports Dynamic Dark/Light Mode, Incident Simulator & Live Tactical Maps
    ========================================================================== */
 
 /* ==========================================================================
@@ -12,6 +13,10 @@
   background: radial-gradient(circle at 50% 40%, #0d1a38 0%, #040711 80%);
   position: relative;
   overflow: hidden;
+}
+
+[data-theme="light"] #screen-splash {
+  background: radial-gradient(circle at 50% 40%, #e2e8f0 0%, #cbd5e1 80%);
 }
 
 #screen-splash::before {
@@ -54,7 +59,7 @@
   font-size: 30px;
   font-weight: 900;
   letter-spacing: 1.5px;
-  color: #ffffff;
+  color: var(--text-highlight);
   margin-bottom: 4px;
 }
 
@@ -63,7 +68,7 @@
 .splash-subtitle {
   font-size: 13px;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--text-muted);
   letter-spacing: 1px;
   text-transform: uppercase;
   margin-bottom: 12px;
@@ -71,7 +76,7 @@
 
 .splash-statement {
   font-size: 13.5px;
-  color: #cbd5e1;
+  color: var(--text-main);
   line-height: 1.6;
   margin-bottom: 28px;
   max-width: 480px;
@@ -98,238 +103,486 @@
 }
 
 /* ==========================================================================
-   2. ROLE SELECTION SCREEN
+   2. ROLE LOGIN SCREEN (THEME CONSISTENT & HIGH CONTRAST)
    ========================================================================== */
 #screen-login {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 40%, #0c162e 0%, #040711 80%);
+  background: radial-gradient(circle at 50% 35%, #0d1a38 0%, #040711 75%);
+  padding: 24px;
 }
 
-.login-wrapper {
+[data-theme="light"] #screen-login {
+  background: radial-gradient(circle at 50% 35%, #e2e8f0 0%, #cbd5e1 75%);
+}
+
+.login-wrapper,
+.login-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   max-width: 820px;
-  width: 90%;
-  padding: 20px;
+  width: 100%;
 }
 
-.login-header-group {
+.login-header-group,
+.login-header {
   text-align: center;
   margin-bottom: 28px;
 }
 
 .login-main-title {
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 900;
+  color: #f8fafc;
   letter-spacing: 1.2px;
-  color: #ffffff;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+[data-theme="light"] .login-main-title {
+  color: #0f172a;
 }
 
 .login-main-subtitle {
-  font-size: 11px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0.5px;
 }
 
-.role-cards-container {
+[data-theme="light"] .login-main-subtitle {
+  color: #475569;
+}
+
+.role-cards-container,
+.role-cards-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
   width: 100%;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
-.role-select-card {
-  background: rgba(10, 17, 34, 0.85);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--panel-radius);
-  padding: 24px 20px;
+.role-select-card,
+.role-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  padding: 24px;
+  background: rgba(8, 14, 28, 0.9);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--card-radius);
+  transition: all var(--transition-fast);
+  position: relative;
+  overflow: hidden;
   box-shadow: var(--shadow-panel);
-  transition: all var(--transition-normal);
 }
 
-.role-select-card:hover {
-  background: rgba(14, 24, 48, 0.95);
+[data-theme="light"] .role-select-card,
+[data-theme="light"] .role-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+}
+
+.role-select-card::before,
+.role-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 3px;
+  background: transparent;
+  transition: background var(--transition-fast);
+}
+
+.role-select-card:hover,
+.role-card:hover {
+  background: rgba(14, 22, 44, 0.95);
   border-color: rgba(56, 189, 248, 0.4);
   transform: translateY(-3px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 242, 254, 0.15);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
 }
 
-.role-card-icon { font-size: 34px; margin-bottom: 12px; }
+[data-theme="light"] .role-select-card:hover,
+[data-theme="light"] .role-card:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.role-card-ems:hover::before { background: var(--red-critical); box-shadow: 0 0 12px var(--red-critical); }
+.role-card-tmc:hover::before { background: var(--green-glow); box-shadow: 0 0 12px var(--green-glow); }
+
+.role-card-icon {
+  font-size: 32px;
+  margin-bottom: 12px;
+}
 
 .role-card-title {
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   color: #ffffff;
   margin-bottom: 8px;
 }
 
+[data-theme="light"] .role-card-title {
+  color: #0f172a;
+}
+
 .role-card-desc {
-  font-size: 11.5px;
-  color: #94a3b8;
-  line-height: 1.5;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.55;
   margin-bottom: 20px;
   flex: 1;
 }
 
-.btn-select-role { width: 100%; padding: 9px 14px; font-size: 10.5px; }
+[data-theme="light"] .role-card-desc {
+  color: #475569;
+}
 
-/* Light Mode Overrides for Splash & Login */
-[data-theme="light"] #screen-splash {
-  background: radial-gradient(circle at 50% 40%, #e2e8f0 0%, #cbd5e1 80%);
+.btn-select-role {
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
 }
-[data-theme="light"] .splash-title { color: #0f172a; }
-[data-theme="light"] .splash-statement { color: #475569; }
-[data-theme="light"] #screen-login {
-  background: radial-gradient(circle at 50% 40%, #e2e8f0 0%, #cbd5e1 80%);
-}
-[data-theme="light"] .login-main-title { color: #0f172a; }
-[data-theme="light"] .role-select-card {
-  background: #ffffff;
-  border-color: #cbd5e1;
-}
-[data-theme="light"] .role-card-title { color: #0f172a; }
-[data-theme="light"] .role-card-desc { color: #475569; }
 
+#btn-select-ems {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  border-color: rgba(239, 68, 68, 0.4);
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.35);
+  color: #ffffff;
+}
+
+#btn-select-ems:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border-color: var(--red-glow);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.55);
+}
+
+#btn-select-tmc {
+  background: linear-gradient(135deg, #059669, #047857);
+  border-color: rgba(16, 185, 129, 0.4);
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+  color: #ffffff;
+}
+
+#btn-select-tmc:hover {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: var(--green-glow);
+  box-shadow: 0 0 16px rgba(0, 255, 136, 0.5);
+}
 
 /* ==========================================================================
-   3. SHARED TOP HEADER
+   3. SHARED DASHBOARD TOP HEADER
    ========================================================================== */
 .top-header {
+  width: 100%;
   height: var(--header-height);
-  min-height: var(--header-height);
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  background: rgba(5, 9, 18, 0.96);
-  border-bottom: 1px solid var(--border-subtle);
+  position: relative;
   z-index: 100;
-  backdrop-filter: blur(12px);
+  flex-shrink: 0;
 }
 
-.header-brand { display: flex; align-items: center; gap: 8px; }
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-.brand-logo-container {
-  width: 26px;
-  height: 26px;
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border: 1px solid var(--cyan-glow);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(0, 242, 254, 0.2), rgba(2, 132, 199, 0.4));
-  border: 1px solid var(--cyan-glow);
-  border-radius: 5px;
+  font-size: 14px;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
 }
 
 .brand-text h1 {
   font-family: var(--font-mono);
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--text-highlight);
+  margin: 0;
 }
 
-.brand-text h1 span { color: var(--cyan-primary); }
+.brand-text h1 span {
+  color: var(--cyan-primary);
+}
 
 .role-header-tag {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
   letter-spacing: 0.5px;
 }
 
 .tag-ems {
   background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.4);
   color: var(--red-glow);
+  border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
 .tag-tmc {
   background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.4);
   color: var(--green-glow);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.header-alert-marquee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+[data-theme="light"] .header-alert-marquee {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-status-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 /* ==========================================================================
-   4. EMERGENCY SERVICES GUIDED WORKFLOW LAYOUT (PORTRAIT MAP FOCUS)
+   4. EMERGENCY SERVICES VIEW (FULL-WIDTH COMMAND CENTER LAYOUT)
    ========================================================================== */
-#view-emergency-services {
+#view-emergency-services,
+#view-emergency {
+  width: 100vw;
+  height: 100vh;
+  display: none;
   flex-direction: column;
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+#view-emergency-services.active,
+#view-emergency.active {
+  display: flex;
 }
 
 .ems-layout-grid {
+  width: 100%;
+  max-width: none;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--header-height));
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 10px;
+  padding: 10px 16px;
   overflow-y: auto;
-  background: var(--bg-primary);
-  align-items: center;
+  height: calc(100vh - var(--header-height));
 }
 
-.ems-top-split {
-  display: grid;
-  grid-template-columns: 350px 1fr;
-  gap: 10px;
+/* Hackathon Demo Toolbar */
+.demo-incident-toolbar {
   width: 100%;
-  max-width: 1040px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background: rgba(185, 28, 28, 0.12);
+  border: 1px dashed rgba(239, 68, 68, 0.45);
+  border-radius: 5px;
   flex-shrink: 0;
 }
 
-/* Form Panel */
+.demo-incident-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
+[data-theme="light"] .demo-incident-label {
+  color: #dc2626;
+}
+
+.demo-incident-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.incident-alert-banner {
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  animation: fadeIn 0.3s ease;
+  flex-shrink: 0;
+}
+
+.incident-alert-banner.alert-critical {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1.5px solid var(--red-glow);
+  color: #fee2e2;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+}
+
+.incident-alert-banner.alert-info {
+  background: rgba(2, 132, 199, 0.15);
+  border: 1px solid var(--cyan-glow);
+  color: #e0f2fe;
+}
+
+.incident-alert-banner.alert-success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid var(--green-glow);
+  color: #d1fae5;
+}
+
+/* Tier 1: Intake Form (Left) & 7-Agent AI Pipeline (Right) */
+.ems-top-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .ems-form-panel {
   padding: 10px 12px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--panel-radius);
-}
-
-.form-row-2col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 6px;
 }
 
 .form-group-compact {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+}
+
+.form-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
 .form-input-compact, .form-select-compact {
   width: 100%;
   padding: 5px 8px;
   background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-medium);
   border-radius: 4px;
   color: var(--text-main);
-  font-family: var(--font-main);
-  font-size: 11px;
-  outline: none;
+  font-family: var(--font-sans);
+  font-size: 10px;
 }
 
 .form-input-compact:focus, .form-select-compact:focus {
+  outline: none;
   border-color: var(--cyan-primary);
+  box-shadow: 0 0 8px rgba(0, 242, 254, 0.3);
 }
 
-/* AI Pipeline Workflow Panel */
-.ems-pipeline-panel {
+/* Hospital Mode Radio Buttons */
+.hospital-mode-selector-group {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.hospital-mode-radio-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-medium);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.hospital-mode-radio-label input[type="radio"] {
+  cursor: pointer;
+}
+
+.hospital-mode-radio-label:has(input[type="radio"]:checked) {
+  background: var(--cyan-dim);
+  border-color: var(--cyan-primary);
+  color: var(--cyan-primary);
+  font-weight: bold;
+}
+
+.manual-hosp-selector {
+  width: 100%;
+  padding: 4px 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  color: var(--text-highlight);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  margin-top: 3px;
+}
+
+/* 7-Agent AI Pipeline Orchestrator (Top Right) */
+.ems-pipeline-panel,
+.ems-ai-orchestrator-panel {
   padding: 10px 12px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -337,111 +590,209 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 6px;
+}
+
+.orchestrator-global-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.orchestrator-progress-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.orchestrator-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #0284c7, #00f2fe, #10b981);
+  transition: width 0.4s ease;
 }
 
 .pipeline-stepper-row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 5px;
-  margin: 6px 0;
+  gap: 6px;
 }
 
-/* AI Reasoning Output Box */
+.pipeline-step-node {
+  padding: 6px 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all var(--transition-fast);
+}
+
+.pipeline-node-icon { font-size: 13px; }
+.pipeline-node-name { font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; color: var(--text-muted); }
+.pipeline-node-status { font-family: var(--font-mono); font-size: 8px; }
+.pipeline-node-result { font-size: 7.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+
+.pipeline-step-node.state-analyzing {
+  border-color: var(--cyan-primary);
+  background: var(--cyan-dim);
+  box-shadow: 0 0 10px rgba(0, 242, 254, 0.25);
+  animation: pulse-border 1s infinite alternate;
+}
+
+.pipeline-step-node.state-complete {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: var(--green-dim);
+}
+
+@keyframes pulse-border {
+  from { border-color: rgba(0, 242, 254, 0.4); }
+  to { border-color: rgba(0, 242, 254, 1); }
+}
+
 .ai-reasoning-output-box {
   padding: 6px 10px;
-  background: rgba(6, 10, 20, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--cyan-glow);
+  font-size: 9.5px;
+  color: var(--cyan-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 26px;
 }
 
-/* Center: Large Vertical / Portrait Tactical Map */
+/* Tier 2: Large Tactical Response Map (Full Width, Dominant) */
 .ems-map-wrapper {
   position: relative;
   width: 100%;
-  max-width: 1040px;
-  height: 580px;
   min-height: 520px;
+  height: 55vh;
   border-radius: var(--panel-radius);
   overflow: hidden;
-  border: 1px solid var(--border-medium);
-  box-shadow: var(--shadow-panel), 0 0 28px rgba(0, 242, 254, 0.1);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
   flex-shrink: 0;
+  box-shadow: var(--shadow-panel);
 }
 
 #leaflet-map-ems {
   width: 100%;
   height: 100%;
-  background: #040711;
+  min-height: 520px;
+  background: var(--bg-primary);
 }
 
-/* Bottom: AI Plan Summary & TMC Request Action */
-.ems-plan-request-strip {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 10px;
+.map-header-overlay {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 400;
+  pointer-events: none;
+}
+
+.map-title-badge {
+  display: flex;
   align-items: center;
-  padding: 10px 16px;
-  background: linear-gradient(90deg, rgba(10, 18, 38, 0.95), rgba(16, 28, 56, 0.95));
-  border: 1px solid var(--border-medium);
-  border-radius: var(--panel-radius);
-  box-shadow: 0 0 20px rgba(0, 242, 254, 0.08);
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-highlight);
+  backdrop-filter: blur(4px);
+}
+
+/* Tier 3: AI-Optimized Plan & Signal Request to TMC Strip */
+.ems-plan-request-strip {
   width: 100%;
-  max-width: 1040px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: opacity 0.3s ease;
   flex-shrink: 0;
-  margin-bottom: 8px;
+  box-shadow: var(--shadow-panel);
 }
 
 .ems-plan-summary-metrics {
   display: flex;
   align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .ems-metric-item {
   display: flex;
   flex-direction: column;
+  gap: 1px;
 }
 
 .ems-metric-val {
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--text-highlight);
 }
 
-/* ==========================================================================
-   5. TRAFFIC MANAGEMENT CENTRE (TMC) LAYOUT
-   ========================================================================== */
-#view-tmc {
-  flex-direction: column;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.tmc-layout-grid {
-  display: grid;
-  grid-template-columns: 320px 1fr 360px;
-  height: calc(100vh - var(--header-height));
-  gap: 8px;
-  padding: 8px;
-  overflow: hidden;
+/* ==========================================================================
+   5. TRAFFIC MANAGEMENT CENTRE (TMC) CONSOLE VIEW (LOCKED & PRESERVED)
+   ========================================================================== */
+#view-tmc {
+  width: 100vw;
+  height: 100vh;
+  display: none;
+  flex-direction: column;
   background: var(--bg-primary);
+  overflow: hidden;
+}
+
+#view-tmc.active {
+  display: flex;
+}
+
+.tmc-layout-grid,
+.tmc-layout-3col {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 290px 1fr 360px;
+  gap: 10px;
+  padding: 10px 14px;
+  overflow: hidden;
+  height: calc(100vh - var(--header-height));
 }
 
 /* TMC Left: Incoming Queue */
-.tmc-queue-container {
+.tmc-queue-container,
+.tmc-queue-panel {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius);
   overflow: hidden;
+  height: 100%;
 }
 
-.tmc-requests-list {
+.tmc-requests-list,
+.tmc-requests-scroll {
   flex: 1;
   overflow-y: auto;
   padding: 6px;
@@ -452,7 +803,7 @@
 
 .tmc-request-card {
   padding: 8px 10px;
-  background: rgba(8, 14, 28, 0.85);
+  background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--text-dim);
   border-radius: var(--card-radius);
@@ -461,12 +812,12 @@
 }
 
 .tmc-request-card:hover {
-  background: rgba(14, 22, 44, 0.95);
+  background: var(--bg-card-hover);
   border-color: rgba(56, 189, 248, 0.35);
 }
 
 .tmc-request-card.active-selected {
-  background: rgba(12, 20, 40, 0.95);
+  background: var(--bg-card-hover);
   border-color: var(--cyan-glow);
   box-shadow: 0 0 14px rgba(0, 242, 254, 0.15);
 }
@@ -482,12 +833,13 @@
   border-radius: var(--panel-radius);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
 }
 
 #leaflet-map-tmc {
   width: 100%;
   height: 100%;
-  background: #040711;
+  background: var(--bg-primary);
 }
 
 /* TMC Right: Review & Authorization Console */
@@ -502,7 +854,7 @@
 
 .tmc-section-card {
   padding: 10px 12px;
-  background: rgba(8, 14, 28, 0.85);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--panel-radius);
 }
@@ -518,7 +870,7 @@
 
 .tmc-just-item {
   padding: 4px 6px;
-  background: rgba(5, 9, 18, 0.7);
+  background: var(--bg-input);
   border-radius: 3px;
 }
 
@@ -534,4 +886,11 @@
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.8px;
+}
+
+.tmc-subpanel {
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-medium);
+  border-radius: 4px;
 }

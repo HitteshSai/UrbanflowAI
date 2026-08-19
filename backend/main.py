@@ -3,12 +3,12 @@ UrbanFlow AI — FastAPI Application Entrypoint
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .routers import emergency, hospitals, tmc
+from .routers import emergency, hospitals, tmc, incidents
 
 
 app = FastAPI(
     title="UrbanFlow AI — Emergency Traffic & Response Control Engine",
-    description="Backend API powering AI emergency orchestration, hospital matching, route validation, and TMC Green Wave signal pre-emption.",
+    description="Backend API powering AI emergency orchestration, hospital matching, route validation, incident detection, and TMC Green Wave signal pre-emption.",
     version="1.0.0"
 )
 
@@ -25,6 +25,7 @@ app.add_middleware(
 app.include_router(emergency.router)
 app.include_router(hospitals.router)
 app.include_router(tmc.router)
+app.include_router(incidents.router)
 
 
 @app.get("/api/health")
@@ -33,5 +34,5 @@ def health_check():
         "status": "online",
         "service": "UrbanFlow AI Engine",
         "version": "1.0.0",
-        "agents": ["severity", "traffic", "prediction", "hospital", "route", "safety", "signal"]
+        "agents": ["severity", "traffic", "prediction", "hospital", "route", "safety", "signal", "incident_reroute"]
     }

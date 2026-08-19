@@ -115,12 +115,79 @@ class TmcRequest(BaseModel):
     safetyProof: str
     hospitalMatch: str
     intersections: List[str]
-    status: str = "PENDING"  # PENDING, APPROVED, MODIFIED, REJECTED
+    status: str = "PENDING"  # PENDING, APPROVED, MODIFIED, REJECTED, ROUTE_CHANGED
     coordinates: Optional[Dict[str, Any]] = None
     decisionReason: Optional[str] = None
     decisionTimestamp: Optional[str] = None
+    activeIncidentId: Optional[str] = None
+    previousRoute: Optional[str] = None
 
 
 class TmcDecisionPayload(BaseModel):
     reason: Optional[str] = None
     modifiedTiming: Optional[Dict[str, Any]] = None
+
+
+class TmcRouteUpdateRequest(BaseModel):
+    incident_id: str
+    previous_route: str
+    new_route: str
+    new_eta_minutes: int
+    new_eta: str
+    time_saved: Optional[str] = "5 min"
+    distance: Optional[str] = "6.8 km"
+    reason: str
+    intersections: List[str]
+    signalsCount: int
+    waypoints: Optional[List[List[float]]] = None
+
+
+class IncidentCreate(BaseModel):
+    incident_id: Optional[str] = None
+    type: str = Field(default="MAJOR_ACCIDENT", description="MAJOR_ACCIDENT, ROAD_BLOCKAGE, FLOOD, FIRE, STRUCTURAL_COLLAPSE, HAZMAT, SEVERE_CONGESTION")
+    severity: str = Field(default="CRITICAL", description="CRITICAL, HIGH, MODERATE")
+    road_id: str = Field(default="road_B", description="road_B, road_S, road_A, road_P, anna_salai")
+    location: Dict[str, float] = Field(default_factory=lambda: {"lat": 13.1100, "lng": 80.2610})
+    description: str = Field(default="Major accident blocking emergency corridor")
+    status: str = Field(default="ACTIVE", description="ACTIVE, RESOLVED")
+    created_at: Optional[str] = None
+
+
+class Incident(BaseModel):
+    incident_id: str
+    type: str
+    severity: str
+    road_id: str
+    location: Dict[str, float]
+    description: str
+    status: str
+    created_at: str
+
+
+class IncidentEvaluationRequest(BaseModel):
+    incident: IncidentCreate
+    current_request_id: Optional[str] = "TMC-REQ-1042"
+    current_route_id: Optional[str] = "road_B"
+    destination_hospital_id: Optional[str] = "cgh"
+    vehicle_id: Optional[str] = "AMB-042"
+
+
+class IncidentEvaluationResponse(BaseModel):
+    incident: Incident
+    affects_active_route: bool
+    reason: str
+    rerouted: bool = False
+    previous_route: Optional[str] = None
+    new_route: Optional[str] = None
+    new_route_name: Optional[str] = None
+    new_eta_minutes: Optional[int] = None
+    new_eta: Optional[str] = None
+    time_saved: Optional[str] = None
+    distance: Optional[str] = None
+    destination_hospital: Optional[HospitalInfo] = None
+    agent_steps: Optional[List[AgentStepResult]] = None
+    hazards: Optional[List[Dict[str, Any]]] = None
+    new_intersections: Optional[List[IntersectionInfo]] = None
+    new_waypoints: Optional[List[List[float]]] = None
+    old_waypoints: Optional[List[List[float]]] = None
+    tmc_request_id: Optional[str] = None

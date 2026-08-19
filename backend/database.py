@@ -1,11 +1,14 @@
 """
 UrbanFlow AI — Database & In-Memory Store
-Manages Hospital Registry & TMC Priority Request Queue
+Manages Hospital Registry, TMC Priority Requests, and Active Incidents
 """
 import threading
 from datetime import datetime
 from typing import Dict, List, Optional
-from .models import HospitalInfo, IntersectionInfo, TmcRequest, TmcRequestCreate
+from .models import (
+    HospitalInfo, IntersectionInfo, TmcRequest, TmcRequestCreate,
+    TmcRouteUpdateRequest, Incident, IncidentCreate
+)
 
 
 HOSPITALS_DB: Dict[str, HospitalInfo] = {
@@ -118,6 +121,33 @@ HOSPITALS_DB: Dict[str, HospitalInfo] = {
     )
 }
 
+# Alternative bypass corridors when primary routes are blocked by incidents
+ALTERNATIVE_CORRIDORS = {
+    "cgh_bypass": {
+        "route_id": "route_C",
+        "routeName": "Route C — Western Arterial Bypass",
+        "distance": "6.8 km",
+        "eta": "14 min",
+        "origEta": "20 min",
+        "timeSaved": "6 min",
+        "signalsCount": 4,
+        "intersections": [
+            IntersectionInfo(name="Jct. 3 — Perambur West Bypass", lat=13.1420, lng=80.2150, preemptionTime="45s"),
+            IntersectionInfo(name="Jct. 8 — Western Arterial Link", lat=13.1200, lng=80.2220, preemptionTime="50s"),
+            IntersectionInfo(name="Jct. 10 — Kilpauk North Gate", lat=13.0980, lng=80.2450, preemptionTime="55s"),
+            IntersectionInfo(name="Jct. 11 — Central North Approach", lat=13.0880, lng=80.2650, preemptionTime="40s"),
+        ],
+        "waypoints": [
+            [13.1488, 80.2306],
+            [13.1420, 80.2150],
+            [13.1200, 80.2220],
+            [13.0980, 80.2450],
+            [13.0880, 80.2650],
+            [13.0805, 80.2785]
+        ]
+    }
+}
+
 
 class TMCStore:
     def __init__(self):
@@ -201,7 +231,15 @@ class TMCStore:
 
     def create_or_update(self, payload: TmcRequestCreate) -> TmcRequest:
         with self._lock:
-            req_id = payload.id or f"TMC-REQ-{len(self._requests) + 1001}"
+            req_id = payload.id
+            if not req_id:
+                for existing_id, existing_req in self._requests.items():
+                    if existing_req.vehicleId == payload.vehicleId:
+                        req_id = existing_id
+                        break
+            if not req_id:
+                req_id = f"TMC-REQ-{len(self._requests) + 1001}"
+
             req = TmcRequest(
                 id=req_id,
                 vehicleId=payload.vehicleId,
@@ -257,5 +295,63 @@ class TMCStore:
                 return req
             return None
 
+    def update_route(self, request_id: str, update: TmcRouteUpdateRequest) -> Optional[TmcRequest]:
+        with self._lock:
+            if request_id in self._requests:
+                req = self._requests[request_id]
+                req.previousRoute = update.previous_route
+                req.route = update.new_route
+                req.optEta = update.new_eta
+                req.timeSaved = update.time_saved or req.timeSaved
+                req.distance = update.distance or req.distance
+                req.signalsCount = update.signalsCount
+                req.intersections = update.intersections
+                req.activeIncidentId = update.incident_id
+                req.status = "ROUTE_CHANGED"
+                req.safetyProof = f"Corridor updated to {update.new_route} due to {update.reason}."
+                req.decisionReason = f"Corridor rerouted to {update.new_route} ({update.reason})."
+                req.decisionTimestamp = datetime.utcnow().isoformat()
+                return req
+            return None
+
+
+class IncidentsStore:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._incidents: Dict[str, Incident] = {}
+
+    def create(self, payload: IncidentCreate) -> Incident:
+        with self._lock:
+            inc_id = payload.incident_id or f"INC-{len(self._incidents) + 101}"
+            inc = Incident(
+                incident_id=inc_id,
+                type=payload.type,
+                severity=payload.severity,
+                road_id=payload.road_id,
+                location=payload.location,
+                description=payload.description,
+                status="ACTIVE",
+                created_at=datetime.utcnow().isoformat()
+            )
+            self._incidents[inc_id] = inc
+            return inc
+
+    def get_all(self) -> List[Incident]:
+        with self._lock:
+            return list(self._incidents.values())
+
+    def get(self, incident_id: str) -> Optional[Incident]:
+        with self._lock:
+            return self._incidents.get(incident_id)
+
+    def resolve(self, incident_id: str) -> Optional[Incident]:
+        with self._lock:
+            if incident_id in self._incidents:
+                inc = self._incidents[incident_id]
+                inc.status = "RESOLVED"
+                return inc
+            return None
+
 
 tmc_store = TMCStore()
+incidents_store = IncidentsStore()

@@ -1,7 +1,8 @@
 /**
  * UrbanFlow AI — Bulletproof Tactical Map Engine
  * Supports: Leaflet + CartoDB Dark/Light Tiles, Full Tactical Overlays,
- * Error Fallback, Dynamic Theme Switching, and Safe Lifecycle Management.
+ * Dynamic Incident Detection, De-emphasized Blocked Corridors, Active Rerouting,
+ * and Safe Lifecycle Management.
  */
 
 class TacticalMapManager {
@@ -21,8 +22,10 @@ class TacticalMapManager {
     this.emsOriginMarker = null;
     this.emsRouteLine = null;
     this.emsAltRouteLine = null;
+    this.emsBlockedRouteLine = null;
     this.emsHospitalMarker = null;
     this.emsHazardMarker = null;
+    this.emsIncidentMarker = null;
     this.emsJunctionMarkers = [];
     this.emsAnimationTimer = null;
     this.lastEmsHospData = null;
@@ -192,10 +195,12 @@ class TacticalMapManager {
     if (this.emsAnimationTimer) clearInterval(this.emsAnimationTimer);
     if (this.emsRouteLine && this.emsMap) this.emsMap.removeLayer(this.emsRouteLine);
     if (this.emsAltRouteLine && this.emsMap) this.emsMap.removeLayer(this.emsAltRouteLine);
+    if (this.emsBlockedRouteLine && this.emsMap) this.emsMap.removeLayer(this.emsBlockedRouteLine);
     if (this.emsVehicleMarker && this.emsMap) this.emsMap.removeLayer(this.emsVehicleMarker);
     if (this.emsOriginMarker && this.emsMap) this.emsMap.removeLayer(this.emsOriginMarker);
     if (this.emsHospitalMarker && this.emsMap) this.emsMap.removeLayer(this.emsHospitalMarker);
     if (this.emsHazardMarker && this.emsMap) this.emsMap.removeLayer(this.emsHazardMarker);
+    if (this.emsIncidentMarker && this.emsMap) this.emsMap.removeLayer(this.emsIncidentMarker);
     this.emsJunctionMarkers.forEach(m => {
       if (this.emsMap) this.emsMap.removeLayer(m);
     });
@@ -310,6 +315,111 @@ class TacticalMapManager {
     this.startEmsAnimation(waypoints);
   }
 
+  // Load Dynamically Rerouted Bypass Corridor with Incident Visuals
+  loadReroutedCorridor(evalResponse, incident, vehicleId = 'AMB-042') {
+    this.initEmsMap();
+    if (!this.emsMap) return;
+
+    this.clearEmsRoute();
+    this.emsMap.invalidateSize();
+
+    const oldWaypoints = evalResponse.old_waypoints || [
+      [13.1488, 80.2306], [13.1380, 80.2380], [13.1250, 80.2520], [13.1100, 80.2610], [13.0950, 80.2700], [13.0805, 80.2785]
+    ];
+    const newWaypoints = evalResponse.new_waypoints;
+    const hosp = evalResponse.destination_hospital;
+
+    // 1. Draw De-emphasized / Blocked Old Route (Dashed Red Line)
+    this.emsBlockedRouteLine = L.polyline(oldWaypoints, {
+      color: '#ef4444',
+      weight: 3.5,
+      opacity: 0.55,
+      dashArray: '5, 8',
+      lineCap: 'round'
+    }).addTo(this.emsMap);
+
+    // 2. Draw Incident Hazard Marker (Pulsing Red)
+    const incLoc = incident.location || { lat: 13.1100, lng: 80.2610 };
+    const incidentIcon = L.divIcon({
+      className: 'custom-incident-marker',
+      html: `
+        <div class="hazard-marker-wrapper" style="border-color: #ef4444;">
+          <div class="vehicle-marker-pulse" style="background: rgba(239, 68, 68, 0.6);"></div>
+          <div class="hazard-marker-icon" style="background: #ef4444; color: #fff;">🚨</div>
+          <div class="hazard-callout" style="background: rgba(185, 28, 28, 0.95); color: #fff; border-color: #ef4444;">
+            ${incident.type.replace('_', ' ')} • BLOCKED
+          </div>
+        </div>
+      `,
+      iconSize: [44, 32],
+      iconAnchor: [22, 16]
+    });
+    this.emsIncidentMarker = L.marker([incLoc.lat, incLoc.lng], { icon: incidentIcon }).addTo(this.emsMap);
+
+    // 3. Draw Active New Glowing Bypass Route (Bright Green/Cyan)
+    const bypassColor = this.currentTheme === 'light' ? '#059669' : '#10b981';
+    this.emsRouteLine = L.polyline(newWaypoints, {
+      color: bypassColor,
+      weight: 6,
+      opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round'
+    }).addTo(this.emsMap);
+
+    // 4. Destination Hospital Marker (UNCHANGED)
+    const hospIcon = L.divIcon({
+      className: 'custom-hospital-icon',
+      html: `
+        <div class="hospital-marker-wrapper">
+          <div class="hospital-marker-icon">H</div>
+          <div class="hospital-callout">${hosp.shortName}</div>
+        </div>
+      `,
+      iconSize: [60, 36],
+      iconAnchor: [30, 18]
+    });
+    this.emsHospitalMarker = L.marker(hosp.coords, { icon: hospIcon }).addTo(this.emsMap);
+
+    // 5. Draw New Synchronized Intersections
+    if (evalResponse.new_intersections) {
+      evalResponse.new_intersections.forEach((sig, idx) => {
+        const jctIcon = L.divIcon({
+          className: 'custom-jct-icon',
+          html: `<div class="junction-marker" style="border-color: #10b981; color: #10b981;" title="${sig.name}">J${idx + 1}</div>`,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+        const m = L.marker([sig.lat, sig.lng], { icon: jctIcon }).addTo(this.emsMap);
+        this.emsJunctionMarkers.push(m);
+      });
+    }
+
+    // 6. Draw Animated Emergency Vehicle Marker on New Route
+    const vehicleIcon = L.divIcon({
+      className: 'custom-vehicle-icon',
+      html: `
+        <div class="vehicle-marker-wrapper">
+          <div class="vehicle-marker-pulse" style="background: rgba(16,185,129,0.4);"></div>
+          <div class="vehicle-marker-body" style="border-color: var(--green-glow);">🚑</div>
+          <div class="vehicle-callout-tag" style="border-color: var(--green-glow);">${vehicleId} • ${evalResponse.new_eta}</div>
+        </div>
+      `,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    this.emsVehicleMarker = L.marker(newWaypoints[0], { icon: vehicleIcon }).addTo(this.emsMap);
+
+    try {
+      this.emsMap.fitBounds(this.emsRouteLine.getBounds(), { padding: [50, 50] });
+    } catch (err) {
+      this.emsMap.setView(newWaypoints[0], 13);
+    }
+
+    // 7. Start Vehicle Animation on New Route
+    this.startEmsAnimation(newWaypoints);
+  }
+
   startEmsAnimation(waypoints) {
     if (this.emsAnimationTimer) clearInterval(this.emsAnimationTimer);
     let idx = 0;
@@ -377,12 +487,19 @@ class TacticalMapManager {
       });
     }
 
+    let iconChar = '🚑';
+    if ((req.vehicleType && req.vehicleType.toLowerCase().includes('fire')) || (req.vehicleId && req.vehicleId.startsWith('FIRE'))) {
+      iconChar = '🚒';
+    } else if ((req.vehicleType && req.vehicleType.toLowerCase().includes('police')) || (req.vehicleId && req.vehicleId.startsWith('POLICE'))) {
+      iconChar = '🚓';
+    }
+
     const vehicleIcon = L.divIcon({
       className: 'custom-vehicle-icon',
       html: `
         <div class="vehicle-marker-wrapper">
           <div class="vehicle-marker-pulse" style="background: rgba(16,185,129,0.4);"></div>
-          <div class="vehicle-marker-body" style="border-color: var(--green-glow);">🚑</div>
+          <div class="vehicle-marker-body" style="border-color: var(--green-glow);">${iconChar}</div>
           <div class="vehicle-callout-tag" style="border-color: var(--green-glow);">${req.vehicleId}</div>
         </div>
       `,
@@ -391,6 +508,22 @@ class TacticalMapManager {
     });
 
     this.tmcVehicleMarker = L.marker(waypoints[0], { icon: vehicleIcon }).addTo(this.tmcMap);
+
+    // Add Hospital Marker if available
+    if (req.coordinates && req.coordinates.coords) {
+      const hospIcon = L.divIcon({
+        className: 'custom-hospital-icon',
+        html: `
+          <div class="hospital-marker-wrapper">
+            <div class="hospital-marker-icon">H</div>
+            <div class="hospital-callout">${req.destination.split('(')[0]}</div>
+          </div>
+        `,
+        iconSize: [60, 36],
+        iconAnchor: [30, 18]
+      });
+      this.tmcHospitalMarker = L.marker(req.coordinates.coords, { icon: hospIcon }).addTo(this.tmcMap);
+    }
     
     try {
       this.tmcMap.fitBounds(this.tmcRouteLine.getBounds(), { padding: [40, 40] });

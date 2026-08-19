@@ -1,7 +1,8 @@
 /**
  * UrbanFlow AI — Emergency Services State Machine & Workflow Controller
  * Driven by FastAPI Backend (http://127.0.0.1:8001)
- * Features live polling for TMC Corridor Authorization decisions.
+ * Features live polling for TMC Corridor Authorization decisions &
+ * Dynamic Incident Detection with Automatic 7-Agent Rerouting.
  */
 
 class EmergencyServicesWorkflow {
@@ -10,6 +11,7 @@ class EmergencyServicesWorkflow {
     this.currentState = 'IDLE'; // 'IDLE', 'ANALYZING', 'COMPLETED'
     this.tmcPollingTimer = null;
     this.activeTmcRequestId = null;
+    this.isRerouting = false;
   }
 
   init() {
@@ -17,6 +19,7 @@ class EmergencyServicesWorkflow {
     this.bindHospitalMode();
     this.bindSignalRequestBtn();
     this.bindResetBtn();
+    this.bindDemoIncidentControls();
     this.setIdleState();
   }
 
@@ -76,11 +79,36 @@ class EmergencyServicesWorkflow {
     }
   }
 
+  bindDemoIncidentControls() {
+    const btnTrigger = document.getElementById('btn-trigger-incident');
+    const btnResolve = document.getElementById('btn-resolve-incident');
+    const selectType = document.getElementById('demo-incident-type');
+
+    if (btnTrigger) {
+      btnTrigger.addEventListener('click', () => this.handleTriggerDemoIncident());
+    }
+
+    if (btnResolve) {
+      btnResolve.addEventListener('click', () => this.handleResolveDemoIncident());
+    }
+  }
+
   setIdleState() {
     this.stopTmcPolling();
     this.currentState = 'IDLE';
     this.isAnalyzing = false;
+    this.isRerouting = false;
     this.activeTmcRequestId = null;
+
+    // Reset Incident Alerts
+    const alertBanner = document.getElementById('ems-incident-alert');
+    const btnResolve = document.getElementById('btn-resolve-incident');
+    if (alertBanner) {
+      alertBanner.style.display = 'none';
+      alertBanner.innerHTML = '';
+      alertBanner.className = 'incident-alert-banner';
+    }
+    if (btnResolve) btnResolve.style.display = 'none';
 
     // Reset All 7 Agent Nodes to WAITING
     const nodes = document.querySelectorAll('.pipeline-step-node');
@@ -190,11 +218,8 @@ class EmergencyServicesWorkflow {
     }
 
     try {
-      // 1. Call Backend API
       const response = await window.UrbanFlowStore.runEmergencyAnalysis(formData);
       this.activeTmcRequestId = response.requestId;
-
-      // 2. Animate real backend agent steps sequentially
       await this.animateBackendAgentPipeline(response);
     } catch (err) {
       console.error('Analysis error:', err);
@@ -256,7 +281,6 @@ class EmergencyServicesWorkflow {
         }
       }
 
-      // Live step-specific map rendering
       if (step.agent === 'route' && window.TacticalMapManager) {
         window.TacticalMapManager.loadActiveRoute(hosp, response.vehicleId);
       }
@@ -317,7 +341,8 @@ class EmergencyServicesWorkflow {
       const badgeClass = req.hospitalMode === 'AUTO' ? 'badge-success' : 'badge-purple';
       metricHosp.innerHTML = `${hosp.shortName} <span class="badge ${badgeClass}" style="font-size:7.5px;">${modeLabel}</span>`;
     }
-    if (metricRoute) metricRoute.innerText = `${hosp.routeName.split('—')[0]} (${req.signalsCount || hosp.signalsCount} Jcts)`;
+    const currentRouteText = req.currentRoute || (hosp.routeName ? hosp.routeName.split('—')[0] : 'Route B');
+    if (metricRoute) metricRoute.innerText = `${currentRouteText} (${req.signalsCount || hosp.signalsCount} Jcts)`;
 
     const btnSend = document.getElementById('btn-send-signal-tmc');
     const statusPill = document.getElementById('ems-tmc-status-pill');
@@ -356,6 +381,19 @@ class EmergencyServicesWorkflow {
           </div>
         `;
       }
+    } else if (req.tmcStatus === 'ROUTE_CHANGED') {
+      if (btnSend) btnSend.style.display = 'none';
+      if (statusPill) {
+        statusPill.className = 'badge badge-warning';
+        statusPill.innerText = `⚠ ROUTE UPDATED • ${req.id} • NEW BYPASS ACTIVE`;
+      }
+      if (decisionInfo) {
+        decisionInfo.style.display = 'block';
+        decisionInfo.innerHTML = `
+          <div style="color: var(--amber-glow); font-weight: 700;">Reason: ${req.decisionReason || 'Corridor rerouted due to active road disruption.'}</div>
+          <div style="color: var(--cyan-primary); margin-top: 1px;">${req.signalsCount || 4} New Intersections Pre-empted</div>
+        `;
+      }
     } else if (req.tmcStatus === 'MODIFIED') {
       if (btnSend) btnSend.style.display = 'none';
       if (statusPill) {
@@ -383,7 +421,7 @@ class EmergencyServicesWorkflow {
       }
     }
 
-    if (window.TacticalMapManager) {
+    if (!this.isRerouting && window.TacticalMapManager) {
       window.TacticalMapManager.loadActiveRoute(hosp, req.vehicleId);
     }
   }
@@ -414,6 +452,9 @@ class EmergencyServicesWorkflow {
           }
           if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
           this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+        } else if (status === 'ROUTE_CHANGED') {
+          window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'ROUTE_CHANGED';
+          this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
         } else if (status === 'MODIFIED') {
           this.stopTmcPolling();
           window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'MODIFIED';
@@ -432,7 +473,6 @@ class EmergencyServicesWorkflow {
           if (window.AudioEngine) window.AudioEngine.playBlip();
           this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
         } else {
-          // Still PENDING or UNDER_REVIEW
           window.UrbanFlowStore.currentEmsRequest.tmcStatus = 'PENDING_APPROVAL';
           this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
         }
@@ -441,7 +481,6 @@ class EmergencyServicesWorkflow {
       }
     };
 
-    // Run interval every 2.5 seconds
     this.tmcPollingTimer = setInterval(poll, 2500);
   }
 
@@ -475,7 +514,6 @@ class EmergencyServicesWorkflow {
       this.activeTmcRequestId = response.requestId;
       const hosp = response.destinationHospital;
 
-      // Update Node labels
       const hospNode = document.getElementById('node-hospital');
       if (hospNode) {
         const rt = hospNode.querySelector('.pipeline-node-result');
@@ -508,7 +546,6 @@ class EmergencyServicesWorkflow {
       const req = window.UrbanFlowStore.currentEmsRequest;
       this.renderCompletedPlan(req);
 
-      // Start live polling for TMC decision on this specific request ID
       const reqId = created.id || req.id;
       this.startTmcPolling(reqId);
 
@@ -517,6 +554,245 @@ class EmergencyServicesWorkflow {
       }
     } catch (err) {
       console.error('Error sending signal request to TMC:', err);
+    }
+  }
+
+  // =========================================================================
+  // DYNAMIC INCIDENT SIMULATOR & AUTOMATIC REROUTING ENGINE
+  // =========================================================================
+
+  async handleTriggerDemoIncident() {
+    if (this.currentState !== 'COMPLETED') {
+      alert('Please analyze an emergency first to establish an active corridor before triggering an incident.');
+      return;
+    }
+
+    const selectEl = document.getElementById('demo-incident-type');
+    const selectedVal = selectEl ? selectEl.value : 'MAJOR_ACCIDENT';
+
+    let incidentPayload;
+
+    if (selectedVal === 'UNAFFECTED_INCIDENT') {
+      incidentPayload = {
+        type: 'ROAD_BLOCKAGE',
+        severity: 'HIGH',
+        road_id: 'anna_salai',
+        location: { lat: 13.0600, lng: 80.2500 },
+        description: 'Tree fall on Anna Salai',
+        status: 'ACTIVE'
+      };
+    } else if (selectedVal === 'FLOOD') {
+      incidentPayload = {
+        type: 'FLOOD',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1150, lng: 80.2580 },
+        description: 'Flash flooding / severe waterlogging blocking Route B',
+        status: 'ACTIVE'
+      };
+    } else if (selectedVal === 'STRUCTURAL_COLLAPSE') {
+      incidentPayload = {
+        type: 'STRUCTURAL_COLLAPSE',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1100, lng: 80.2610 },
+        description: 'Bridge structural failure on Perambur corridor',
+        status: 'ACTIVE'
+      };
+    } else if (selectedVal === 'HAZMAT') {
+      incidentPayload = {
+        type: 'HAZMAT',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1100, lng: 80.2610 },
+        description: 'Chemical tanker leak on arterial link',
+        status: 'ACTIVE'
+      };
+    } else if (selectedVal === 'SEVERE_CONGESTION') {
+      incidentPayload = {
+        type: 'SEVERE_CONGESTION',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1100, lng: 80.2610 },
+        description: 'Complete arterial gridlock across Route B',
+        status: 'ACTIVE'
+      };
+    } else if (selectedVal === 'ROAD_BLOCKAGE') {
+      incidentPayload = {
+        type: 'ROAD_BLOCKAGE',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1100, lng: 80.2610 },
+        description: 'Construction crane breakdown blocking corridor',
+        status: 'ACTIVE'
+      };
+    } else {
+      // Default: MAJOR_ACCIDENT
+      incidentPayload = {
+        type: 'MAJOR_ACCIDENT',
+        severity: 'CRITICAL',
+        road_id: 'road_B',
+        location: { lat: 13.1100, lng: 80.2610 },
+        description: 'Major multi-vehicle accident blocking Route B',
+        status: 'ACTIVE'
+      };
+    }
+
+    const alertBanner = document.getElementById('ems-incident-alert');
+    const btnResolve = document.getElementById('btn-resolve-incident');
+
+    try {
+      const response = await window.UrbanFlowStore.triggerIncident(incidentPayload);
+
+      if (response.affects_active_route && response.rerouted) {
+        this.isRerouting = true;
+
+        // 1. Show Interruption Alert
+        if (alertBanner) {
+          alertBanner.style.display = 'flex';
+          alertBanner.className = 'incident-alert-banner alert-critical';
+          alertBanner.innerHTML = `
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:16px;">🚨</span>
+              <div>
+                <div style="font-weight:900; color:#fca5a5;">ROUTE INTERRUPTION: ${response.incident.description}</div>
+                <div style="color:var(--text-muted); font-size:9px;">Previous Route: ${response.previous_route} (12 min) • 7-Agent AI Recalculating...</div>
+              </div>
+            </div>
+            <span class="badge badge-critical">AI RE-OPTIMIZING</span>
+          `;
+        }
+
+        // 2. Animate 7-Agent Re-evaluation
+        await this.animateReroutingPipeline(response);
+
+        // 3. Update Banner on completion
+        if (alertBanner) {
+          alertBanner.className = 'incident-alert-banner alert-success';
+          alertBanner.innerHTML = `
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:16px;">✓</span>
+              <div>
+                <div style="font-weight:900; color:var(--green-glow);">ROUTE AUTOMATICALLY UPDATED: ${response.new_route_name}</div>
+                <div style="color:var(--text-main); font-size:9px;">New ETA: ${response.new_eta} • Destination: ${response.destination_hospital.shortName} (Unchanged) • ${response.new_intersections.length} New Signals</div>
+              </div>
+            </div>
+            <span class="badge badge-success">ACTIVE BYPASS</span>
+          `;
+        }
+
+        if (btnResolve) btnResolve.style.display = 'inline-flex';
+
+        // 4. Update Map with new bypass & incident marker
+        if (window.TacticalMapManager) {
+          window.TacticalMapManager.loadReroutedCorridor(response, response.incident, window.UrbanFlowStore.currentEmsRequest.vehicleId);
+        }
+
+        // 5. Update Plan metrics & TMC status
+        this.renderCompletedPlan(window.UrbanFlowStore.currentEmsRequest);
+
+        if (window.TmcController) {
+          await window.TmcController.renderQueue();
+        }
+      } else {
+        // Unaffected incident
+        if (alertBanner) {
+          alertBanner.style.display = 'flex';
+          alertBanner.className = 'incident-alert-banner alert-info';
+          alertBanner.innerHTML = `
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:16px;">ℹ️</span>
+              <div>
+                <div style="font-weight:900; color:var(--cyan-primary);">INCIDENT DETECTED OUTSIDE CORRIDOR</div>
+                <div style="color:var(--text-muted); font-size:9px;">${response.reason}</div>
+              </div>
+            </div>
+            <span class="badge badge-cyan">ROUTE UNCHANGED</span>
+          `;
+        }
+      }
+    } catch (err) {
+      console.error('Error triggering demo incident:', err);
+    }
+  }
+
+  async animateReroutingPipeline(response) {
+    const progressText = document.getElementById('orchestrator-progress-text');
+    const progressBar = document.getElementById('orchestrator-progress-bar');
+    const reasoningBox = document.getElementById('ai-reasoning-output');
+    const steps = response.agent_steps;
+
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const nodeEl = document.getElementById(step.id);
+
+      if (nodeEl) {
+        nodeEl.classList.add('state-analyzing');
+        const st = nodeEl.querySelector('.pipeline-node-status');
+        if (st) {
+          st.className = 'pipeline-node-status text-cyan';
+          st.innerText = '● ANALYZING';
+        }
+      }
+
+      if (progressText) progressText.innerText = `UrbanFlow Orchestrator: Re-evaluating ${step.name}... (${i + 1} / ${steps.length})`;
+      if (progressBar) progressBar.style.width = `${Math.round(((i + 1) / steps.length) * 100)}%`;
+
+      if (reasoningBox) {
+        reasoningBox.innerHTML = `<span>${step.log}</span><span class="status-dot active-cyan"></span>`;
+      }
+
+      if (window.AudioEngine) window.AudioEngine.playBlip();
+      await new Promise(r => setTimeout(r, 600));
+
+      if (nodeEl) {
+        nodeEl.classList.remove('state-analyzing');
+        nodeEl.classList.add('state-complete');
+        const st = nodeEl.querySelector('.pipeline-node-status');
+        const rt = nodeEl.querySelector('.pipeline-node-result');
+        if (st) {
+          st.className = 'pipeline-node-status text-green';
+          st.innerText = step.statusText;
+        }
+        if (rt) {
+          rt.innerText = step.resultText;
+          rt.style.color = 'var(--text-highlight)';
+        }
+      }
+    }
+
+    if (reasoningBox) {
+      reasoningBox.innerHTML = `<span>✓ Dynamic reroute complete: Corridor updated to ${response.new_route_name} (${response.new_eta}). Hospital locked at ${response.destination_hospital.name}.</span><span class="status-dot active-green"></span>`;
+    }
+
+    if (window.AudioEngine) window.AudioEngine.playGreenWaveChirp();
+  }
+
+  async handleResolveDemoIncident() {
+    const alertBanner = document.getElementById('ems-incident-alert');
+    const btnResolve = document.getElementById('btn-resolve-incident');
+
+    try {
+      await window.UrbanFlowStore.resolveActiveIncident();
+
+      if (alertBanner) {
+        alertBanner.className = 'incident-alert-banner alert-success';
+        alertBanner.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:16px;">✓</span>
+            <div>
+              <div style="font-weight:900; color:var(--green-glow);">INCIDENT RESOLVED</div>
+              <div style="color:var(--text-muted); font-size:9px;">Corridor clear. Vehicle maintaining established bypass corridor without oscillating routes.</div>
+            </div>
+          </div>
+          <span class="badge badge-success">RESOLVED</span>
+        `;
+      }
+
+      if (btnResolve) btnResolve.style.display = 'none';
+      if (window.AudioEngine) window.AudioEngine.playBlip();
+    } catch (err) {
+      console.error('Error resolving incident:', err);
     }
   }
 

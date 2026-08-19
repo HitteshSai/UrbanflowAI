@@ -73,7 +73,7 @@
       <div class="role-cards-container">
         
         <!-- Role 1: Emergency Services -->
-        <div class="role-select-card">
+        <div class="role-select-card role-card-ems">
           <div class="role-card-icon">🚑</div>
           <h3 class="role-card-title">Emergency Services</h3>
           <p class="role-card-desc">
@@ -85,7 +85,7 @@
         </div>
 
         <!-- Role 2: Traffic Management Centre -->
-        <div class="role-select-card">
+        <div class="role-select-card role-card-tmc">
           <div class="role-card-icon">🚦</div>
           <h3 class="role-card-title">Traffic Management Centre</h3>
           <p class="role-card-desc">
@@ -150,6 +150,34 @@
 
     <!-- Guided Workflow Main Grid -->
     <main class="ems-layout-grid">
+      
+      <!-- Hackathon Demo Control: Dynamic Incident Simulator -->
+      <div class="demo-incident-toolbar">
+        <div class="demo-incident-label">
+          <span class="status-dot active-red"></span>
+          <span>⚡ DEMO: SIMULATE ROAD DISRUPTION</span>
+        </div>
+        <div class="demo-incident-controls">
+          <select id="demo-incident-type" class="form-select-compact" style="width: 250px;">
+            <option value="MAJOR_ACCIDENT" selected>🚨 Major Road Accident (Route B — Blocking)</option>
+            <option value="FLOOD">🌊 Flash Flood / Waterlogging (Route B — Blocking)</option>
+            <option value="STRUCTURAL_COLLAPSE">🏚️ Bridge Collapse (Route B — Blocking)</option>
+            <option value="HAZMAT">☣️ Chemical / Hazmat Spill (Route B — Blocking)</option>
+            <option value="SEVERE_CONGESTION">🚗 Severe Gridlock (Route B — Blocking)</option>
+            <option value="ROAD_BLOCKAGE">🚧 Road Construction Blockage (Route B — Blocking)</option>
+            <option value="UNAFFECTED_INCIDENT">ℹ️ Tree Fall on Anna Salai (Route B — Unaffected)</option>
+          </select>
+          <button id="btn-trigger-incident" class="btn btn-critical" style="font-size: 9.5px; padding: 4px 10px;">
+            ⚡ TRIGGER INCIDENT
+          </button>
+          <button id="btn-resolve-incident" class="btn btn-outline" style="font-size: 9.5px; padding: 4px 10px; display: none;">
+            ✓ RESOLVE INCIDENT
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Route Interruption Alert Banner -->
+      <div id="ems-incident-alert" class="incident-alert-banner" style="display: none;"></div>
       
       <!-- Tier 1: Intake Form (Left) & 7-Agent AI Pipeline (Right) -->
       <div class="ems-top-split">
@@ -533,7 +561,7 @@
         <div class="tmc-section-card">
           <div id="tmc-status-banner"></div>
           
-          <div class="tmc-decision-actions">
+          <div id="tmc-actions-container" class="tmc-decision-actions">
             <button id="btn-tmc-approve" class="btn btn-success btn-tmc-approve">
               ✓ APPROVE REQUEST (TMC-REQ-1042)
             </button>
@@ -543,6 +571,46 @@
               </button>
               <button id="btn-tmc-reject" class="btn btn-outline" style="flex: 1; font-size: 10px; color: var(--red-glow);">
                 ✕ REJECT REQUEST
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Modify Panel -->
+          <div id="tmc-modify-panel" class="tmc-subpanel" style="display: none; margin-top: 8px;">
+            <div style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 800; color: var(--amber-glow); margin-bottom: 6px;">
+              ✎ MODIFY SIGNAL PRE-EMPTION PLAN
+            </div>
+            <div id="tmc-modify-intersections-list" style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px;">
+              <!-- Populated dynamically with toggleable priority checkboxes/buttons -->
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-save-modified-plan" class="btn btn-warning" style="flex: 1; font-size: 9.5px; padding: 6px;">
+                ✓ SAVE MODIFIED PLAN
+              </button>
+              <button id="btn-cancel-modify" class="btn btn-outline" style="font-size: 9.5px; padding: 6px;">
+                ✕ CANCEL
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Reject Panel -->
+          <div id="tmc-reject-panel" class="tmc-subpanel" style="display: none; margin-top: 8px;">
+            <div style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 800; color: var(--red-glow); margin-bottom: 6px;">
+              ✕ REJECT CORRIDOR REQUEST
+            </div>
+            <select id="tmc-reject-reason-select" class="form-select-compact" style="margin-bottom: 6px; width: 100%;">
+              <option value="Heavy arterial cross-traffic. Emergency vehicle rerouted to secondary link.">Heavy arterial cross-traffic — divert to secondary link</option>
+              <option value="Manual traffic control override in effect. Request denied.">Manual traffic control override in effect</option>
+              <option value="Active maintenance / construction on requested corridor.">Active maintenance on requested corridor</option>
+              <option value="Custom">Other (Enter custom reason below)</option>
+            </select>
+            <input id="tmc-reject-custom-reason" type="text" class="form-input-compact" placeholder="Enter custom rejection reason..." style="display: none; margin-bottom: 6px;">
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-confirm-reject" class="btn btn-critical" style="flex: 1; font-size: 9.5px; padding: 6px;">
+                CONFIRM REJECTION
+              </button>
+              <button id="btn-cancel-reject" class="btn btn-outline" style="font-size: 9.5px; padding: 6px;">
+                CANCEL
               </button>
             </div>
           </div>
