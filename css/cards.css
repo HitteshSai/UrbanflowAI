@@ -1,0 +1,172 @@
+/* ==========================================================================
+   UrbanFlow AI — Cards & Workflow Components (Refined)
+   ========================================================================== */
+
+/* ==========================================================================
+   1. HOSPITAL SELECTION MODE SELECTOR
+   ========================================================================== */
+.hospital-mode-selector-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  background: rgba(6, 10, 20, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+.hospital-mode-radio-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.hospital-mode-radio-label input[type="radio"] {
+  accent-color: var(--cyan-primary);
+  cursor: pointer;
+}
+
+.hospital-mode-radio-label:hover {
+  color: var(--text-main);
+}
+
+.manual-hosp-selector {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: rgba(5, 9, 18, 0.95);
+  border: 1px solid var(--border-medium);
+  border-radius: 4px;
+  color: var(--cyan-primary);
+  font-family: var(--font-main);
+  font-size: 11px;
+  width: 100%;
+  outline: none;
+}
+
+/* ==========================================================================
+   2. 7-AGENT PIPELINE NODES & PROGRESS BAR
+   ========================================================================== */
+.orchestrator-global-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.orchestrator-progress-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.orchestrator-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan-primary), var(--green-glow));
+  box-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+  transition: width 0.35s ease;
+}
+
+.pipeline-step-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 4px;
+  background: rgba(6, 10, 20, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  transition: all var(--transition-normal);
+  min-height: 56px;
+  justify-content: space-between;
+}
+
+.pipeline-step-node.state-analyzing {
+  border-color: var(--cyan-primary);
+  background: rgba(0, 242, 254, 0.12);
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.4);
+}
+
+.pipeline-step-node.state-complete {
+  border-color: var(--green-glow);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.pipeline-node-icon { font-size: 13px; }
+.pipeline-node-name { font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--text-main); }
+.pipeline-node-status { font-family: var(--font-mono); font-size: 7.5px; font-weight: 700; }
+.pipeline-node-result { font-family: var(--font-mono); font-size: 7.5px; color: var(--text-dim); line-height: 1.1; margin-top: 1px; }
+
+/* ==========================================================================
+   3. TMC QUEUE & REVIEW CARDS
+   ========================================================================== */
+.tmc-request-card {
+  padding: 8px 10px;
+  background: rgba(8, 14, 28, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--text-dim);
+  border-radius: var(--card-radius);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.tmc-request-card:hover {
+  background: rgba(14, 22, 44, 0.95);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.tmc-request-card.active-selected {
+  background: rgba(12, 20, 40, 0.95);
+  border-color: var(--cyan-glow);
+  box-shadow: 0 0 14px rgba(0, 242, 254, 0.15);
+}
+
+.tmc-request-card.p1-card { border-left-color: var(--red-critical); }
+.tmc-request-card.p2-card { border-left-color: var(--amber-warning); }
+
+.tmc-section-card {
+  padding: 10px 12px;
+  background: rgba(8, 14, 28, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius);
+}
+
+.tmc-justification-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.tmc-just-item {
+  padding: 4px 6px;
+  background: rgba(5, 9, 18, 0.7);
+  border-radius: 3px;
+}
+
+.tmc-decision-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.btn-tmc-approve {
+  padding: 10px 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}

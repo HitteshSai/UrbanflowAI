@@ -1,0 +1,23 @@
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node dependencies (if created later)
+node_modules/
+
+# Python cache (for later backend)
+__pycache__/
+*.pyc
+.venv/
+venv/

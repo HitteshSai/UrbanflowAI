@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UrbanFlow AI — Emergency Traffic & Response Control Center</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- Application CSS Modules -->
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/map.css">
+  <link rel="stylesheet" href="css/cards.css">
+  <link rel="stylesheet" href="css/agents.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div id="app-container">
+
+  <!-- ========================================================================
+       SCREEN 1: LANDING / SPLASH SCREEN
+       ======================================================================== -->
+  <section id="screen-splash" class="app-screen active">
+    <div style="position: absolute; top: 16px; right: 16px; z-index: 50;">
+      <button class="btn-theme-toggle" title="Switch Theme">☾</button>
+    </div>
+
+    <div class="splash-content">
+      <div class="splash-logo-mark">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+      </div>
+
+      <h1 class="splash-title">UrbanFlow <span>AI</span></h1>
+      <div class="splash-subtitle">Emergency Response & Traffic Coordination</div>
+      
+      <p class="splash-statement">
+        AI-powered coordination for faster emergency response. Synchronizing severity triage, hospital facility matching, dynamic route validation, and traffic signal pre-emption.
+      </p>
+
+      <button id="btn-splash-enter" class="btn btn-splash-enter">
+        ENTER COMMAND CENTER ➔
+      </button>
+    </div>
+  </section>
+
+
+  <!-- ========================================================================
+       SCREEN 2: LOGIN / ROLE SELECTION SCREEN
+       ======================================================================== -->
+  <section id="screen-login" class="app-screen">
+    <div style="position: absolute; top: 16px; right: 16px; z-index: 50;">
+      <button class="btn-theme-toggle" title="Switch Theme">☾</button>
+    </div>
+
+    <div class="login-wrapper">
+      <div class="login-header-group">
+        <h2 class="login-main-title">ACCESS URBANFLOW AI COMMAND CENTER</h2>
+        <div class="login-main-subtitle">Select Operational Console to Proceed</div>
+      </div>
+
+      <div class="role-cards-container">
+        
+        <!-- Role 1: Emergency Services -->
+        <div class="role-select-card">
+          <div class="role-card-icon">🚑</div>
+          <h3 class="role-card-title">Emergency Services</h3>
+          <p class="role-card-desc">
+            Create emergency requests, watch 7 specialized AI agents analyze the case, review the optimized route and hospital match, and send signal-priority requests to the TMC.
+          </p>
+          <button id="btn-select-ems" class="btn btn-primary btn-select-role">
+            CONTINUE AS EMERGENCY SERVICES
+          </button>
+        </div>
+
+        <!-- Role 2: Traffic Management Centre -->
+        <div class="role-select-card">
+          <div class="role-card-icon">🚦</div>
+          <h3 class="role-card-title">Traffic Management Centre</h3>
+          <p class="role-card-desc">
+            Receive incoming emergency signal-priority requests, inspect AI justification proofs and corridor timing, and authorize simulated Green Wave pre-emption.
+          </p>
+          <button id="btn-select-tmc" class="btn btn-primary btn-select-role">
+            CONTINUE AS TMC OPERATOR
+          </button>
+        </div>
+
+      </div>
+
+      <button id="btn-back-splash" class="btn btn-outline" style="font-size: 10px;">
+        ← BACK TO OVERVIEW
+      </button>
+    </div>
+  </section>
+
+
+  <!-- ========================================================================
+       SCREEN 3A: EMERGENCY SERVICES GUIDED RESPONSE WORKFLOW
+       ======================================================================== -->
+  <section id="view-emergency-services" class="app-screen">
+    
+    <!-- Top Header (No cross-role switch buttons) -->
+    <header class="top-header">
+      <div class="header-brand">
+        <div class="brand-logo-container">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>UrbanFlow <span>AI</span></h1>
+        </div>
+        <span class="role-header-tag tag-ems">🚑 EMERGENCY SERVICES</span>
+      </div>
+
+      <!-- Active Emergency Banner -->
+      <div class="header-alert-marquee">
+        <span class="status-dot active-red"></span>
+        <span id="ems-active-banner" class="alert-title">● ACTIVE REQUEST: AMB-042 (AWAITING AI ASSESSMENT)</span>
+      </div>
+
+      <!-- Header Right (Status, Theme Toggle & Logout) -->
+      <div class="header-right">
+        <button class="btn-theme-toggle" title="Switch Theme">☾</button>
+        <div class="header-status-badge">
+          <span class="status-dot active-green"></span>
+          <span>SYSTEM ONLINE</span>
+        </div>
+        <button id="btn-new-emergency" class="btn btn-outline" style="font-size: 9.5px; padding: 4px 8px; display: none;">
+          + NEW EMERGENCY
+        </button>
+        <button id="btn-logout-ems" class="btn-icon" title="Logout to Role Selection">
+          ⎋
+        </button>
+      </div>
+    </header>
+
+    <!-- Guided Workflow Main Grid -->
+    <main class="ems-layout-grid">
+      
+      <!-- Tier 1: Intake Form (Left) & 7-Agent AI Pipeline (Right) -->
+      <div class="ems-top-split">
+        
+        <!-- Emergency Request Form -->
+        <div class="ems-form-panel">
+          <div class="panel-header" style="background: transparent; padding: 0 0 6px 0; border: none;">
+            <div class="panel-title">
+              <span>📝</span>
+              <span>CREATE EMERGENCY REQUEST</span>
+            </div>
+            <span class="badge badge-cyan">INTAKE</span>
+          </div>
+
+          <form id="form-ems-intake">
+            <div class="form-row-2col">
+              <div class="form-group-compact">
+                <label class="label-micro">Emergency Type & Category</label>
+                <select id="ems-type" class="form-select-compact">
+                  <optgroup label="Medical">
+                    <option value="Severe Trauma" selected>Severe Trauma</option>
+                    <option value="Cardiac Emergency">Cardiac Emergency</option>
+                    <option value="Stroke">Stroke</option>
+                    <option value="Unconscious Patient">Unconscious Patient</option>
+                    <option value="Respiratory Emergency">Respiratory Emergency</option>
+                    <option value="Critical Patient Transfer">Critical Patient Transfer</option>
+                    <option value="Medical Emergency">Medical Emergency (General)</option>
+                  </optgroup>
+                  <optgroup label="Fire / Rescue">
+                    <option value="Building Fire">Building Fire</option>
+                    <option value="Industrial Fire">Industrial Fire</option>
+                    <option value="Vehicle Fire">Vehicle Fire</option>
+                    <option value="Large Fire">Large Fire (3-Alarm)</option>
+                    <option value="Hazardous Material Incident">Hazardous Material Incident</option>
+                    <option value="Rescue Operation">Rescue Operation</option>
+                  </optgroup>
+                  <optgroup label="Major Incident">
+                    <option value="Major Road Accident">Major Road Accident</option>
+                    <option value="Mass Casualty Incident">Mass Casualty Incident</option>
+                    <option value="Structural Collapse">Structural Collapse</option>
+                    <option value="Public Safety Emergency">Public Safety Emergency</option>
+                    <option value="Natural Disaster Response">Natural Disaster Response</option>
+                  </optgroup>
+                  <optgroup label="Other">
+                    <option value="Other Emergency">Other Emergency</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div class="form-group-compact">
+                <label class="label-micro">Vehicle Type & ID</label>
+                <div style="display: flex; gap: 4px;">
+                  <select id="ems-vehicle-type" class="form-select-compact" style="flex: 1;">
+                    <option value="Advanced Life Support Ambulance" selected>ALS Ambulance</option>
+                    <option value="Ambulance">Ambulance</option>
+                    <option value="Fire Truck">Fire Truck</option>
+                    <option value="Rescue Vehicle">Rescue Vehicle</option>
+                    <option value="Police Emergency Vehicle">Police Cruiser</option>
+                    <option value="Hazmat Response Vehicle">Hazmat Unit</option>
+                    <option value="Disaster Response Vehicle">Disaster Unit</option>
+                  </select>
+                  <input id="ems-vehicle-id" type="text" class="form-input-compact" value="AMB-042" style="width: 75px;">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row-2col">
+              <div class="form-group-compact">
+                <label class="label-micro">Current / Incident Location</label>
+                <input id="ems-origin" type="text" class="form-input-compact" value="Madhavaram">
+              </div>
+              <div class="form-group-compact">
+                <label class="label-micro">Number of Patients</label>
+                <input id="ems-patients-count" type="number" class="form-input-compact" value="1" min="1" max="50">
+              </div>
+            </div>
+
+            <div class="form-group-compact">
+              <label class="label-micro">Patient Condition / Incident Description</label>
+              <input id="ems-condition" type="text" class="form-input-compact" value="Critical trauma / unconscious (Compound pelvic trauma, severe hemorrhage)">
+            </div>
+
+            <!-- Hospital Selection Mode: AUTO vs MANUAL -->
+            <div class="form-group-compact">
+              <label class="label-micro">Hospital Selection Mode</label>
+              <div class="hospital-mode-selector-group">
+                <label class="hospital-mode-radio-label">
+                  <input type="radio" name="hosp-mode" id="hosp-mode-auto" value="AUTO" checked>
+                  <span>○ AUTO — AI RECOMMENDATION</span>
+                </label>
+                <label class="hospital-mode-radio-label">
+                  <input type="radio" name="hosp-mode" id="hosp-mode-manual" value="MANUAL">
+                  <span>○ MANUAL — CHOOSE HOSPITAL</span>
+                </label>
+              </div>
+
+              <!-- Manual Hospital Dropdown (Hidden when AUTO) -->
+              <div id="manual-hospital-container" style="display: none;">
+                <select id="ems-manual-hospital-select" class="manual-hosp-selector">
+                  <option value="cgh" selected>Chennai General Hospital — 5.8 km • 12 min (ICU: Available | Trauma: Level 1 | Load: 68%)</option>
+                  <option value="stanley">Stanley Government Hospital — 4.2 km • 10 min (ICU: Limited | Trauma: Level 2 | Load: 91%)</option>
+                  <option value="apollo">Apollo Hospital Greams Rd — 7.1 km • 16 min (ICU: Available | Cardiac: Comprehensive | Load: 72%)</option>
+                  <option value="perambur">Perambur Community Clinic — 2.1 km • 5 min (ICU: None | Trauma: None - Basic Outpatient)</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btn-analyze-emergency" type="submit" class="btn btn-primary" style="width: 100%; margin-top: 4px; padding: 7px;">
+              ⚡ ANALYZE EMERGENCY WITH 7 AI AGENTS
+            </button>
+          </form>
+        </div>
+
+        <!-- 7-Agent AI Response Pipeline -->
+        <div class="ems-pipeline-panel">
+          <div class="orchestrator-global-progress">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="panel-title" style="font-size: 10px;">
+                <span>🤖</span>
+                <span>URBANFLOW AI ORCHESTRATOR</span>
+              </span>
+              <span id="orchestrator-progress-text" class="badge badge-purple" style="font-size: 8.5px;">
+                0 / 7 AGENTS COMPLETE • Awaiting emergency intake...
+              </span>
+            </div>
+            <div class="orchestrator-progress-track">
+              <div id="orchestrator-progress-bar" class="orchestrator-progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Stepper Nodes (Initial State: ALL ○ WAITING) -->
+          <div class="pipeline-stepper-row">
+            <div id="node-severity" class="pipeline-step-node">
+              <span class="pipeline-node-icon">🧠</span>
+              <span class="pipeline-node-name">Severity</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-traffic" class="pipeline-step-node">
+              <span class="pipeline-node-icon">🚦</span>
+              <span class="pipeline-node-name">Traffic</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-prediction" class="pipeline-step-node">
+              <span class="pipeline-node-icon">📈</span>
+              <span class="pipeline-node-name">Prediction</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-hospital" class="pipeline-step-node">
+              <span class="pipeline-node-icon">🏥</span>
+              <span class="pipeline-node-name">Hospital</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-route" class="pipeline-step-node">
+              <span class="pipeline-node-icon">🧭</span>
+              <span class="pipeline-node-name">Route</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-safety" class="pipeline-step-node">
+              <span class="pipeline-node-icon">🛡️</span>
+              <span class="pipeline-node-name">Safety</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+            <div id="node-signal" class="pipeline-step-node">
+              <span class="pipeline-node-icon">⚡</span>
+              <span class="pipeline-node-name">Signal</span>
+              <span class="pipeline-node-status text-dim">○ WAITING</span>
+              <span class="pipeline-node-result">Awaiting triage</span>
+            </div>
+          </div>
+
+          <!-- Live Reasoning Box -->
+          <div id="ai-reasoning-output" class="ai-reasoning-output-box">
+            <span>Ready for intake. Enter emergency details and click 'Analyze Emergency'.</span>
+            <span class="status-dot active-cyan"></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Tier 2: Focused Tactical Response Map (Large Vertical / Portrait Layout) -->
+      <div class="ems-map-wrapper">
+        <div class="map-header-overlay">
+          <div class="map-title-badge">
+            <span class="status-dot active-cyan"></span>
+            <span class="map-title-text">LIVE TACTICAL EMERGENCY MAP — CORRIDOR TRACKING</span>
+          </div>
+        </div>
+        <div id="leaflet-map-ems"></div>
+      </div>
+
+      <!-- Tier 3: AI-Optimized Plan & Signal Request to TMC -->
+      <div id="ems-plan-strip" class="ems-plan-request-strip" style="opacity: 0.4;">
+        <div class="ems-plan-summary-metrics">
+          <div class="ems-metric-item">
+            <span class="label-micro">VEHICLE</span>
+            <span class="ems-metric-val" id="ems-plan-veh">AMB-042</span>
+          </div>
+          <div class="ems-metric-item">
+            <span class="label-micro">PRIORITY</span>
+            <span class="ems-metric-val text-red" id="ems-plan-pri">Awaiting AI</span>
+          </div>
+          <div class="ems-metric-item">
+            <span class="label-micro">OPTIMIZED ETA</span>
+            <span class="ems-metric-val text-cyan" id="ems-plan-eta">-- min</span>
+          </div>
+          <div class="ems-metric-item">
+            <span class="label-micro">TIME SAVED</span>
+            <span class="ems-metric-val text-green" id="ems-plan-saved">--</span>
+          </div>
+          <div class="ems-metric-item">
+            <span class="label-micro">MATCHED HOSPITAL</span>
+            <span class="ems-metric-val" style="color: #a7f3d0;" id="ems-plan-hosp">Auto-Selecting...</span>
+          </div>
+          <div class="ems-metric-item">
+            <span class="label-micro">ROUTE & SIGNALS</span>
+            <span class="ems-metric-val" id="ems-plan-route">Route Pending</span>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+          <div id="ems-tmc-status-pill" class="badge badge-dim">
+            AWAITING AI ANALYSIS
+          </div>
+          <button id="btn-send-signal-tmc" class="btn btn-success" style="display: none;">
+            SEND SIGNAL PRIORITY REQUEST TO TMC ➔
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+  </section>
+
+
+  <!-- ========================================================================
+       SCREEN 3B: TRAFFIC MANAGEMENT CENTRE (TMC) CONSOLE
+       ======================================================================== -->
+  <section id="view-tmc" class="app-screen">
+    
+    <!-- Top Header (No cross-role switch buttons) -->
+    <header class="top-header">
+      <div class="header-brand">
+        <div class="brand-logo-container">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>UrbanFlow <span>AI</span></h1>
+        </div>
+        <span class="role-header-tag tag-tmc">🚦 TRAFFIC MANAGEMENT CENTRE</span>
+      </div>
+
+      <!-- Active Status Banner -->
+      <div class="header-alert-marquee" style="background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3);">
+        <span class="status-dot active-green"></span>
+        <span class="alert-title" style="color: var(--green-glow);">● TMC OPERATIONAL CONSOLE: 3 INCOMING REQUESTS</span>
+      </div>
+
+      <!-- Header Right (Status, Theme Toggle & Logout) -->
+      <div class="header-right">
+        <button class="btn-theme-toggle" title="Switch Theme">☾</button>
+        <div class="header-status-badge">
+          <span class="status-dot active-green"></span>
+          <span>CORRIDOR ONLINE</span>
+        </div>
+        <button id="btn-logout-tmc" class="btn-icon" title="Logout to Role Selection">
+          ⎋
+        </button>
+      </div>
+    </header>
+
+    <!-- TMC 3-Column Console -->
+    <main class="tmc-layout-grid">
+      
+      <!-- TMC Left: Incoming Queue -->
+      <section class="glass-panel tmc-queue-container">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>📥</span>
+            <span>INCOMING EMERGENCY REQUESTS</span>
+          </div>
+          <span class="badge badge-warning">3 PENDING/ACTIVE</span>
+        </div>
+
+        <div id="tmc-requests-list" class="tmc-requests-list">
+          <!-- Populated by dashboard.js -->
+        </div>
+      </section>
+
+      <!-- TMC Center: Tactical Corridor Map -->
+      <section class="tmc-map-panel">
+        <div class="map-header-overlay">
+          <div class="map-title-badge">
+            <span class="status-dot active-green"></span>
+            <span class="map-title-text">TMC CORRIDOR PRE-EMPTION MAP</span>
+          </div>
+        </div>
+        <div id="leaflet-map-tmc"></div>
+      </section>
+
+      <!-- TMC Right: Request Review & Authorization Console -->
+      <section class="tmc-review-console">
+        
+        <!-- 1. Request Details -->
+        <div class="tmc-section-card">
+          <div class="panel-header" style="background: transparent; padding: 0 0 6px 0; border: none;">
+            <div class="panel-title">
+              <span>📋</span>
+              <span>SIGNAL PRIORITY REQUEST</span>
+            </div>
+            <span id="tmc-review-pri" class="badge badge-critical">P1 — CRITICAL</span>
+          </div>
+
+          <div style="font-size: 12px; font-weight: 800; color: #ffffff;" id="tmc-review-veh">
+            AMB-042 (Ambulance)
+          </div>
+          <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;" id="tmc-review-route">
+            Madhavaram ➔ Chennai General Hospital
+          </div>
+          <div style="font-size: 10px; color: var(--cyan-primary); margin-top: 4px; font-family: var(--font-mono);" id="tmc-review-eta">
+            ETA: 12 min (Expected benefit: -4 min)
+          </div>
+        </div>
+
+        <!-- 2. AI Request Justification -->
+        <div class="tmc-section-card">
+          <div class="panel-header" style="background: transparent; padding: 0 0 6px 0; border: none;">
+            <div class="panel-title">
+              <span>🧠</span>
+              <span>AI JUSTIFICATION & PROOFS</span>
+            </div>
+            <span class="badge badge-purple">VERIFIED</span>
+          </div>
+
+          <div class="tmc-justification-grid">
+            <div class="tmc-just-item">
+              <span class="label-micro">SEVERITY ASSESSMENT</span>
+              <div style="color: #fca5a5; margin-top: 2px;" id="tmc-just-sev">Vital risk 94%, polytrauma requires Level 1 Trauma + immediate ICU.</div>
+            </div>
+            <div class="tmc-just-item">
+              <span class="label-micro">ROUTE SAFETY PROOF</span>
+              <div style="color: #a7f3d0; margin-top: 2px;" id="tmc-just-safe">Corridor Route B validated (0 active construction blockages).</div>
+            </div>
+            <div class="tmc-just-item">
+              <span class="label-micro">HOSPITAL MATCH</span>
+              <div style="color: var(--cyan-primary); margin-top: 2px;" id="tmc-just-hosp">Chennai General Hospital (Trauma + ICU confirmed available).</div>
+            </div>
+            <div class="tmc-just-item">
+              <span class="label-micro">ESTIMATED BENEFIT</span>
+              <div style="color: var(--green-glow); margin-top: 2px;" id="tmc-just-save">4 minutes saved with Green Wave pre-emption.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Requested Corridor Intersections -->
+        <div class="tmc-section-card">
+          <div class="panel-header" style="background: transparent; padding: 0 0 6px 0; border: none;">
+            <div class="panel-title">
+              <span>🚥</span>
+              <span>REQUESTED INTERSECTIONS</span>
+            </div>
+            <span class="badge badge-cyan">4 JUNCTIONS</span>
+          </div>
+
+          <div id="tmc-intersections-list" style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+            <!-- Populated by dashboard.js -->
+          </div>
+        </div>
+
+        <!-- 4. TMC Authorization Actions -->
+        <div class="tmc-section-card">
+          <div id="tmc-status-banner"></div>
+          
+          <div class="tmc-decision-actions">
+            <button id="btn-tmc-approve" class="btn btn-success btn-tmc-approve">
+              ✓ APPROVE REQUEST (TMC-REQ-1042)
+            </button>
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-tmc-modify" class="btn btn-outline" style="flex: 1; font-size: 10px;">
+                ✎ MODIFY PLAN
+              </button>
+              <button id="btn-tmc-reject" class="btn btn-outline" style="flex: 1; font-size: 10px; color: var(--red-glow);">
+                ✕ REJECT REQUEST
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </section>
+
+</div>
+
+<!-- Leaflet Map JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<!-- Application Modules -->
+<script src="js/api.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/map.js"></script>
+<script src="js/emergency.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

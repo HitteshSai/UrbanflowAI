@@ -1,0 +1,82 @@
+/* ==========================================================================
+   UrbanFlow AI — Responsive Scaling & Density Adaptations
+   Primary Target: Desktop TMC Command Center (1080p, 1440p, 4K)
+   Secondary: Laptop & Tablet Displays
+   ========================================================================== */
+
+/* Large Displays / 1440p+ */
+@media (min-width: 1600px) {
+  .main-dashboard {
+    grid-template-columns: 340px 1fr 410px;
+    gap: 12px;
+    padding: 12px;
+  }
+  
+  .telemetry-val {
+    font-size: 14px;
+  }
+}
+
+/* Laptops / 1366px - 1440px */
+@media (max-width: 1440px) {
+  .main-dashboard {
+    grid-template-columns: 290px 1fr 350px;
+    gap: 6px;
+    padding: 6px;
+  }
+}
+
+/* Compact Laptop / 1200px */
+@media (max-width: 1200px) {
+  .main-dashboard {
+    grid-template-columns: 260px 1fr 320px;
+  }
+  
+  .header-alert-marquee {
+    display: none;
+  }
+}
+
+/* Tablet Landscape / Collapsed Mode */
+@media (max-width: 992px) {
+  body, html {
+    overflow-y: auto;
+  }
+  
+  #app-container {
+    height: auto;
+    min-height: 100vh;
+  }
+  
+  .main-dashboard {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    height: auto;
+    overflow: visible;
+  }
+  
+  .tactical-map-panel {
+    min-height: 450px;
+    height: 450px;
+  }
+  
+  .left-column, .center-column, .right-column {
+    height: auto;
+    overflow: visible;
+  }
+
+  .ems-top-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ems-map-wrapper {
+    height: 480px;
+    min-height: 400px;
+  }
+
+  .ems-plan-request-strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+

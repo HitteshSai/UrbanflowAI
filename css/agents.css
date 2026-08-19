@@ -1,0 +1,95 @@
+/* ==========================================================================
+   UrbanFlow AI — Refined Orchestrator & Multi-Agent Styling
+   ========================================================================== */
+
+.orchestrator-compact-card {
+  padding: 8px 12px;
+  background: rgba(10, 16, 32, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--panel-radius);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.orchestrator-compact-card:hover {
+  background: rgba(14, 24, 48, 0.95);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.orchestrator-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: rgba(6, 11, 23, 0.7);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: #a7f3d0;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.agent-check-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--green-glow);
+}
+
+/* Modal Pipeline Graph */
+.orchestrator-pipeline-graph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 16px;
+  background: rgba(4, 8, 18, 0.95);
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+}
+
+.pipeline-node {
+  padding: 6px 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border-medium);
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.pipeline-node.node-pulse {
+  border-color: var(--cyan-primary);
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.35);
+}
+
+.pipeline-node.node-critical {
+  border-color: var(--red-critical);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+}
+
+.pipeline-node.node-success {
+  border-color: var(--green-glow);
+  box-shadow: 0 0 12px rgba(0, 255, 136, 0.35);
+}
+
+.pipeline-parallel-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.pipeline-connector-line {
+  width: 2px;
+  height: 12px;
+  background: linear-gradient(180deg, var(--cyan-primary), rgba(56, 189, 248, 0.2));
+}
